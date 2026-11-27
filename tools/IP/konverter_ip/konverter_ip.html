@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Konverter IP</h1>
+<form method="POST"><input name="ip" placeholder="192.168.1.1" value="192.168.1.1"><button>Konversi</button></form>
+{% if hasil %}
+  {% if hasil.error %}<p style="color:red;">{{ hasil.error }}</p>
+  {% else %}
+  <table>
+    <tr><td>IP</td><td>{{ hasil.ip }}</td></tr>
+    <tr><td>Binary</td><td>{{ hasil.binary }}</td></tr>
+    <tr><td>Hex</td><td>{{ hasil.hex }}</td></tr>
+    <tr><td>Versi</td><td>{{ hasil.versi }}</td></tr>
+    <tr><td>Jenis</td><td>{{ hasil.is_private }}</td></tr>
+  </table>
+  {% endif %}
+{% endif %}
+{% endblock %}

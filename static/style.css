@@ -1,0 +1,150 @@
+/* ========== DASAR ========== */
+* { box-sizing: border-box; }
+body { background: #0b1220; color: white; font-family: 'Segoe UI', sans-serif; margin: 0; padding: 0; }
+h1 { margin-top: 0; font-size: 28px; }
+
+/* ========== LAYOUT: KIRI + KANAN SEIMBANG ========== */
+.layout { display: flex; min-height: 100vh; }
+.konten {
+  flex: 1;
+  padding: 32px;
+  display: flex;
+  justify-content: center; /* Bikin kotak di tengah, nggak nempel kiri */
+  align-items: flex-start; /* Biar kotak nggak ketarik ke bawah */
+}
+
+/* ========== KOTAK KONTEN: BULAT + BAYANGAN, NGGAK TAJEM LAGI ========== */
+.kotak {
+  background: #1e293b;
+  padding: 32px;
+  border-radius: 20px; /* Tadi 15px, sekarang 20px, lebih bulat, lebih modern */
+  width: 100%;
+  max-width: 720px; /* Ini kuncinya: jangan full 100%, kasih batas biar seimbang */
+  margin: 0 auto;
+  box-shadow: 0 20px 40px rgba(0,0,0,0.35); /* Bayangan biar keliatan ngangkat */
+  border: 1px solid #334155;
+}
+
+/* ========== SIDEBAR ========== */
+.sidebar {
+  width: 260px;
+  background: #111c33;
+  padding: 28px 16px;
+  flex-shrink: 0;
+  border-right: 1px solid #1e293b;
+}
+.sidebar h2 { margin: 0; font-size: 22px; }
+.sidebar-sub { color: #94a3b8; font-size: 12px; margin: 6px 0 24px 0; }
+.menu-home {
+  display: block; color: white; text-decoration: none;
+  padding: 12px 16px; border-radius: 12px; background: #0b1220; margin-bottom: 12px;
+}
+.sidebar details { display: block; width: 100%; }
+.sidebar details summary {
+  display: block; width: 100%; cursor: pointer;
+  padding: 12px 16px; border-radius: 12px; font-weight: bold; list-style: none;
+}
+/* Segitiga modern: chevron › yang muter */
+.sidebar details summary {
+  position: relative;
+  padding-right: 32px;
+}
+.sidebar details summary::after {
+  content: "›";
+  position: absolute;
+  right: 16px;
+  top: 50%;
+  transform: translateY(-50%) rotate(90deg);
+  font-size: 20px;
+  color: #94a3b8;
+  transition: transform 0.2s;
+  font-weight: bold;
+}
+.sidebar details[open] summary::after {
+  transform: translateY(-50%) rotate(0deg);
+  color: #38bdf8;
+}
+.sidebar details summary:hover { background: #0b1220; color: #38bdf8; }
+.sidebar details a {
+  display: block; width: 100%; color: white; text-decoration: none;
+  padding: 11px 16px 11px 32px; border-radius: 12px; font-size: 14px; margin-bottom: 4px;
+}
+.sidebar details a:hover { background: #0b1220; color: #38bdf8; }
+.sidebar details a.active { background: #1e293b; color: #38bdf8; font-weight: bold; border: 1px solid #334155; }
+
+/* ========== FORM: INPUT + TOMBOL SEJAJAR, NGGAK MIRING ========== */
+form { display: flex; gap: 10px; margin-top: 16px; }
+input {
+  flex: 1; padding: 12px 14px; border-radius: 12px; border: 1px solid #334155;
+  background: #0b1220; color: white; outline: none; font-size: 15px;
+}
+input:focus { border-color: #38bdf8; }
+button {
+  padding: 12px 22px; background: #22c55e; border: none; border-radius: 12px;
+  cursor: pointer; font-weight: bold; color: #0b1220; font-size: 15px; white-space: nowrap;
+}
+button:hover { background: #16a34a; }
+table { width: 100%; margin-top: 20px; border-collapse: collapse; }
+td { padding: 10px 8px; border-bottom: 1px solid #334155; }
+td:first-child { color: #94a3b8; width: 35%; }
+
+/* ========== KARTU HOME ========== */
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 24px; }
+.card {
+  background: #0b1220; padding: 22px; border-radius: 16px; text-decoration: none;
+  color: white; border: 1px solid #334155; display: block;
+}
+.card:hover { border-color: #38bdf8; transform: translateY(-2px); }
+.card h3 { margin: 0 0 6px 0; color: #38bdf8; }
+.card p { margin: 0; color: #94a3b8; font-size: 13px; }
+
+/* ========== HP ========== */
+@media (max-width: 768px) {
+  .layout { flex-direction: column; }
+  .sidebar { width: 100%; border-right: none; border-bottom: 1px solid #1e293b; }
+  .konten { padding: 16px; }
+  .grid { grid-template-columns: 1fr; }
+  form { flex-direction: column; }
+}
+/* ========== GARIS PANDUAN ALA CLOUDFLARE: 1 GARIS PANJANG PER GRUP ========== */
+.sidebar details {
+  position: relative;
+  margin-left: 14px;
+  padding-left: 14px;
+  border-left: 1px solid #334155; /* INI GARIS MERAH YANG LU MAKSUD, CUMA 1 GARIS */
+}
+.sidebar details summary {
+  margin-left: -28px; /* Judulnya balik ke kiri, biar nggak ikut kejorok */
+  padding-left: 16px;
+}
+.sidebar details a {
+  display: block;
+  padding: 10px 12px;
+  border-radius: 10px;
+  color: white;
+  text-decoration: none;
+  font-size: 14px;
+  margin-left: 0;
+  border-left: none; /* Anaknya nggak perlu garis lagi, karena udah ada garis grupnya */
+}
+.sidebar details a:hover {
+  background: #0b1220;
+  color: #38bdf8;
+}
+.sidebar details a.active {
+  background: #1e293b;
+  color: #38bdf8;
+  border-left: 2px solid #38bdf8; /* Kalau lagi dibuka, garisnya jadi biru di item itu doang */
+  margin-left: -15px;
+  padding-left: 27px;
+}
+.sidebar details a:hover {
+  border-left-color: #38bdf8;
+}
+.sidebar details a.active {
+  border-left-color: #38bdf8;
+  background: #0b1220;
+}
+.sidebar details a.active::before {
+  background: #38bdf8;
+}

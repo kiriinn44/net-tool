@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>🌐 NET-TOOL</h1>
+<p style="color:#94a3b8;">Pilih tool network lu di bawah, bro. Semua udah dipisah per folder, jadi gampang diedit.</p>
+
+<div class="grid">
+  {% for t in tools %}
+  <a href="{{ t.url }}" class="card">
+    <h3>{{ t.nama }}</h3>
+    <p>Klik untuk buka →</p>
+  </a>
+  {% endfor %}
+</div>
+
+{% if not tools %}
+<p style="color:orange;">Belum ada tool yang jalan. Cek folder tools/ lu.</p>
+{% endif %}
+{% endblock %}

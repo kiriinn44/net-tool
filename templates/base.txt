@@ -1,0 +1,225 @@
+<!-- ============================================================================
+  KTP FILE
+  ============================================================================
+  NAMA FILE   : base.html
+  LOKASI      : net-tool/templates/base.html
+  JENIS FILE  : Template / Kerangka / Tulang Semua Halaman
+  BAHASA      : HTML + Jinja2 ( {% ... %} )
+  [STRIPPED 115 bytes]
+  FILE INI APA?
+  [STRIPPED 115 bytes]
+  Ini adalah TULANG / KERANGKA-nya NET-TOOL. Semua halaman (Home, Subnet,
+  Konverter, Cek IP, CIDR, dll) MEMINJAM kerangka dari file ini.
+
+  File ini TIDAK PUNYA ISI SENDIRI. Isinya cuma:
+    - <head> + CSS
+    - Sidebar kiri (menu)
+    - Kotak konten di kanan + lubang {% block content %}
+    - Breadcrumb di atas kotak
+
+  Isi kotaknya (form Subnet, tabel Konverter, dll) BUKAN di sini,
+  tapi di file anaknya, contoh:
+    - templates/index.html       -> isi Home
+    - tools/IP/subnet/subnet.html -> isi Subnet
+    - tools/IP/cek_ip/cek_ip.html -> isi Cek IP
+
+  Analoginya: base.html = RANGKA RUMAH. Tidak bisa ditinggalin,
+  tapi tidak ada orang yang tinggal di rangka doang.
+  index.html / subnet.html / dll = DAGING / PERABOT rumah itu.
+
+  [STRIPPED 115 bytes]
+  FUNGSINYA APA / KERJANYA BAGAIMANA?
+  [STRIPPED 115 bytes]
+  Tugasnya cuma 3:
+
+    1. KASIH KERANGKA YANG SAMA KE SEMUA HALAMAN
+       Biar semua halaman tampilannya sama: sidebar kiri, kotak tengah,
+       warna sama, bulatnya sama. Kalau mau ganti warna / sidebar,
+       cukup edit file ini 1x, semua halaman ikut berubah.
+       Tanpa file ini, kamu harus copy-paste sidebar + CSS ke 20 file HTML.
+
+    2. NAMPILIN SIDEBAR OTOMATIS DARI config.py
+       Sidebar di sini TIDAK DITULIS MANUAL. Dia di-loop dari variabel
+       {{ sidebar }} yang dikirim oleh config.py -> render().
+       Jadi kalau kamu tambah tool baru (bikin folder baru + meta.py),
+       sidebar di sini OTOMATIS nambah sendiri, tanpa edit file ini.
+
+    3. NYEDIAIN LUBANG {% block content %} BUAT DIISI ANAK-ANAKNYA
+       Di tengah file ini ada:
+         {% block content %}{% endblock %}
+       Itu LUBANG-nya. File anaknya (index.html, subnet.html, dll)
+       akan bilang:
+         {% extends "base.html" %}
+         {% block content %} ... isi Home / Subnet ... {% endblock %}
+       Lalu isi itu dimasukkan ke lubang ini, jadi 1 halaman utuh.
+
+  [STRIPPED 115 bytes]
+  ROUTE-NYA BAGAIMANA?
+  [STRIPPED 115 bytes]
+  File ini TIDAK PUNYA ROUTE SENDIRI. Tidak bisa dibuka langsung di browser.
+  Tidak ada URL /base.html. Kalau kamu buka http://127.0.0.1:8000/base.html,
+  akan 404.
+
+  Route-nya ada di file anaknya + router-nya:
+    - GET /                -> main.py -> render index.html (yang extends base.html)
+    - GET /ip/subnet       -> tools/IP/subnet/router.py -> render subnet.html (yang extends base.html)
+    - GET /ip/cek-ip      -> tools/IP/cek_ip/router.py -> render cek_ip.html (yang extends base.html)
+
+  Alurnya pas buka /ip/cek-ip:
+    Browser minta /ip/cek-ip
+      -> router.py-nya Cek IP panggil render(..., "cek_ip.html")
+      -> cek_ip.html bilang: {% extends "base.html" %} (numpang kerangka)
+      -> base.html ngasih: <head> + sidebar + kotak + breadcrumb
+      -> cek_ip.html ngisi lubang {% block content %}-nya dengan form Cek IP
+      -> Jadi 1 halaman utuh, dikirim ke browser.
+
+  [STRIPPED 115 bytes]
+  KONSEPNYA BAGAIMANA?
+  [STRIPPED 115 bytes]
+  Konsepnya: 1 KERANGKA DIPAKAI RAMAI-RAMAI (Template Inheritance).
+
+  - base.html = INDUK (parent). Isinya kerangka + lubang.
+  - index.html / subnet.html / cek_ip.html = ANAK (child). Isinya cuma
+    {% extends "base.html" %} + {% block content %} isi masing-masing.
+
+  Keuntungannya:
+    - Mau ganti sidebar? Edit base.html 1x, semua halaman ikut berubah.
+    - Mau ganti warna? Edit style.css 1x, base.html yang ngeload CSS-nya.
+    - Mau ganti isi Home doang? Edit index.html doang, base.html tidak keganggu.
+    - Mau ganti isi Subnet doang? Edit subnet.html doang, base.html tidak keganggu.
+
+  [STRIPPED 115 bytes]
+  KALAU FILE INI ERROR, APA YANG TERJADI?
+  [STRIPPED 115 bytes]
+  - Kalau file ini error (misal tag {% ... %} typo, atau {% block %} tidak ditutup),
+    SEMUA HALAMAN IKUT ERROR. Karena semua halaman meminjam kerangka dari sini.
+    Ini file paling fatal kalau error, sama kayak main.py dan config.py.
+  - Kalau 1 file anak error (misal cek_ip.html typo), yang error cuma halaman
+    Cek IP doang, halaman lain tetap jalan. Karena kerangkanya (base.html)
+    masih sehat, yang rusak cuma isinya.
+
+  [STRIPPED 115 bytes]
+  KAPAN FILE INI DIEDIT?
+  [STRIPPED 115 bytes]
+  - MAU GANTI YANG MUNCUL DI SEMUA HALAMAN? EDIT FILE INI.
+    Contoh: ganti judul "🌐 NET-TOOL", ganti tulisan "Belajar Jaringan & Security",
+    ganti bentuk sidebar, ganti lebar kotak, ganti breadcrumb.
+  - MAU GANTI YANG MUNCUL DI HOME DOANG? JANGAN EDIT FILE INI.
+    Edit templates/index.html.
+  - MAU GANTI YANG MUNCUL DI SUBNET DOANG? JANGAN EDIT FILE INI.
+    Edit tools/IP/subnet/subnet.html.
+  - MAU GANTI WARNA / BULAT / JARAK? JANGAN EDIT FILE INI (kecuali strukturnya).
+    Edit static/style.css. File ini cuma manggil CSS-nya, tidak ngatur warna.
+  - MAU NAMBAH TOOL BARU? JANGAN EDIT FILE INI.
+    Sidebar di sini otomatis dari config.py, cukup bikin folder baru + meta.py.
+
+  [STRIPPED 115 bytes]
+  FILE YANG BERHUBUNGAN DENGAN FILE INI:
+  [STRIPPED 115 bytes]
+  - config.py               -> yang ngirim variabel {{ sidebar }} ke file ini
+  - static/style.css        -> CSS yang di-load oleh file ini di <head>
+  - templates/index.html    -> anak 1: isi Home, extends base.html
+  - tools/IP/*/xxx.html     -> anak 2,3,4,...: isi tiap tool, extends base.html
+  - main.py + tools/**/router.py -> yang manggil render() yang pakai file ini
+  ============================================================================ -->
+<!DOCTYPE html>
+<!-- ==========================================================================
+  BAGIAN 1: <head> - JUDUL TAB + PANGGIL CSS
+  ==========================================================================
+  APA: Bagian kepala HTML. Tidak kelihatan di halaman, tapi penting.
+  - <link rel="stylesheet" href="/static/style.css">
+    Artinya: ambil file CSS dari folder static/style.css.
+    Semua warna, kotak bulat, jarak, sidebar, dll diatur di sana.
+    Kalau baris ini dihapus, website jadi polos, tidak ada warna.
+  - <title>NET-TOOL</title>
+    Artinya: tulisan yang muncul di judul tab browser (di atas).
+    Ganti di sini kalau mau ganti judul tab.
+  ========================================================================== -->
+<html><head><link rel="stylesheet" href="/static/style.css"><title>NET-TOOL</title></head>
+<body>
+<!-- ==========================================================================
+  BAGIAN 2: <div class="layout"> - PEMBUNGKUS SIDEBAR + KONTEN
+  ==========================================================================
+  APA: Kotak besar yang membungkus 2 hal: <aside> (sidebar kiri) + <main> (konten kanan).
+  KONSEP: Layout 2 kolom. Di style.css, .layout diatur jadi display:flex,
+  jadi sidebar di kiri, konten di kanan, berdampingan.
+  Kalau div ini dihapus, sidebar dan konten akan numpuk ke bawah, tidak berdampingan.
+  ========================================================================== -->
+<div class="layout">
+  <!-- ========================================================================
+    BAGIAN 3: <aside class="sidebar"> - SIDEBAR KIRI (MENU)
+    ========================================================================
+    APA: Menu kiri yang muncul di SEMUA halaman.
+    ISINYA:
+      - <h2>🌐 NET-TOOL</h2> -> logo / judul di atas sidebar
+      - <p class="sidebar-sub"> -> tulisan kecil di bawah judul
+      - <a href="/" class="menu-home"> -> tombol Home, selalu ada
+      - {% for g in sidebar %} -> loop grup dari config.py (Tool, Lainnya, dll)
+      - Di dalam tiap grup: <details> + <summary> + loop menu-nya
+    KONSEP SIDEBAR:
+      - <details open> = kotak yang bisa dibuka-tutup. open artinya default terbuka.
+      - <summary>{{ g.grup }}</summary> = judul grupnya, contoh "Tool".
+        Klik judul ini untuk buka-tutup grupnya.
+      - Di dalamnya: {% for item in g.menus %} -> loop tiap tool di grup itu.
+        Contoh: di grup Tool ada Subnet, Konverter, Cek IP, CIDR.
+      - Tiap item jadi <a href="{{ item.url }}"> -> link ke halaman tool itu.
+        {{ item.url }} datang dari meta.py-nya tool itu (URL di KTP-nya).
+        {{ item.icon }} = emoji dari meta.py, {{ item.nama }} = nama dari meta.py.
+      - class="{% if request.url.path == item.url %}active{% endif %}"
+        Artinya: kalau URL yang lagi dibuka sama dengan URL menu ini,
+        kasih class "active", biar di CSS jadi biru / beda warna.
+        Ini yang bikin menu yang lagi dibuka kelihatan aktif di sidebar.
+    KAPAN DIEDIT: Kalau mau ganti judul sidebar, tulisan kecilnya, atau
+    bentuk sidebar-nya. Kalau mau nambah tool, JANGAN edit di sini,
+    sidebar-nya otomatis dari config.py.
+    ======================================================================== -->
+  <aside class="sidebar">
+    <h2>🌐 NET-TOOL</h2>
+    <p class="sidebar-sub">Belajar Jaringan & Security</p>
+    <a href="/" class="menu-home">🏠 Home</a>
+
+    <!-- Loop grup sidebar dari config.py. {% if sidebar %} artinya: kalau ada sidebar, tampilkan. -->
+    {% if sidebar %}
+      {% for g in sidebar %}
+        <details open>
+          <summary>{{ g.grup }}</summary>
+          <!-- Loop tiap tool di grup ini. g.menus datang dari scan_tools() di config.py. -->
+          {% for item in g.menus %}
+            <!-- Kalau URL yang dibuka == URL menu ini, kasih class active biar biru. -->
+            <a href="{{ item.url }}" class="{% if request.url.path == item.url %}active{% endif %}">{{ item.icon }} {{ item.nama }}</a>
+          {% endfor %}
+        </details>
+      {% endfor %}
+    {% endif %}
+  </aside>
+<!-- ==========================================================================
+  BAGIAN 4: <main class="konten"> - KONTEN KANAN (ISI HALAMAN)
+  ==========================================================================
+  APA: Bagian kanan, tempat isi tiap halaman ditampilkan.
+  ISINYA:
+    - <div style="width:100%; max-width:720px;"> -> pembatas lebar konten,
+      biar kotaknya tidak terlalu lebar di layar besar, tetap di tengah.
+    - {% if breadcrumb %} -> kalau ada breadcrumb, tampilkan di atas kotak.
+      breadcrumb datang dari render() di config.py (kalau sudah pakai yang
+      ada breadcrumb-nya). Kalau tidak ada, bagian ini di-skip, tidak error.
+    - <div class="kotak"> -> kotak putih / gelap tempat isi halaman.
+      Gaya kotaknya (bulat, bayangan, dll) diatur di style.css (.kotak).
+    - {% block content %}{% endblock %} -> LUBANG-nya. INI YANG PALING PENTING.
+      File anak (index.html, subnet.html, dll) akan mengisi lubang ini
+      dengan isi masing-masing. Tanpa lubang ini, isi anak tidak muncul.
+  KONSEP: base.html cuma sediakan kotak + lubang. Isinya dari anaknya.
+  KAPAN DIEDIT: Kalau mau ganti lebar konten (720px), ganti posisi breadcrumb,
+  atau ganti bentuk kotak luarnya. Kalau mau ganti isi di dalam kotak,
+  edit file anaknya (index.html / subnet.html / dll), BUKAN di sini.
+  ========================================================================== -->
+<main class="konten">
+  <div style="width:100%; max-width:720px;">
+    {% if breadcrumb %}
+    <p class="breadcrumb">{{ breadcrumb }}</p>
+    {% endif %}
+    <div class="kotak">
+      {% block content %}{% endblock %}
+    </div>
+  </div>
+</main></div>
+</body></html>

@@ -1,0 +1,47 @@
+<!-- KTP base.html | Kerangka semua halaman | Lokasi templates/base.html -->
+<!-- File apa: Tulang website, dipakai semua halaman, isinya sidebar + kotak + lubang content -->
+<!-- Fungsi: Kasih kerangka yang sama ke semua halaman, nampilin sidebar otomatis dari config.py -->
+<!-- Route: Tidak punya route sendiri, tidak bisa dibuka langsung. Route ada di anaknya, misal / dan /ip/subnet -->
+<!-- Konsep: 1 induk dipakai ramai. base.html = induk, index.html / subnet.html = anak yang ngisi lubang block content -->
+<!-- Kalau error: Semua halaman ikut error, karena semua minjem kerangka dari sini -->
+<!-- Kapan edit: Mau ganti yang muncul di semua halaman, edit sini. Mau ganti Home doang, edit index.html. Mau nambah tool, jangan edit sini -->
+<!DOCTYPE html>
+<html><head><link rel="stylesheet" href="/static/style.css"><title>NET-TOOL</title></head>
+<!-- head: Panggil CSS di static/style.css + judul tab browser NET-TOOL -->
+<body>
+<div class="layout">
+<!-- layout: Pembungkus sidebar kiri + konten kanan, biar berdampingan -->
+  <aside class="sidebar">
+    <!-- sidebar: Menu kiri, muncul di semua halaman -->
+    <h2>🌐 NET-TOOL</h2>
+    <p class="sidebar-sub">Belajar Jaringan & Security</p>
+    <a href="/" class="menu-home">🏠 Home</a>
+    <!-- sidebar di bawah ini otomatis dari config.py, bukan ditulis manual. Tambah tool = tambah folder + meta.py, sidebar nambah sendiri -->
+    {% if sidebar %}
+      {% for g in sidebar %}
+        <details open>
+          <!-- details open: Grup yang bisa dibuka tutup, open = default terbuka. summary = judul grup, misal Tool -->
+          <summary>{{ g.grup }}</summary>
+          {% for item in g.menus %}
+            <!-- item: 1 tool di grup itu. url + icon + nama dari meta.py tool itu. active = menu yang lagi dibuka jadi biru -->
+            <a href="{{ item.url }}" class="{% if request.url.path == item.url %}active{% endif %}">{{ item.icon }} {{ item.nama }}</a>
+          {% endfor %}
+        </details>
+      {% endfor %}
+    {% endif %}
+  </aside>
+<main class="konten">
+  <!-- konten: Bagian kanan, tempat isi tiap halaman -->
+  <div style="width:100%; max-width:720px;">
+    {% if breadcrumb %}
+    <!-- breadcrumb: Tulisan kecil di atas kotak, misal Tool > IP > Subnet. Datang dari render di config.py -->
+    <p class="breadcrumb">{{ breadcrumb }}</p>
+    {% endif %}
+    <div class="kotak">
+      <!-- kotak: Kotak tempat isi halaman. Gaya kotak di style.css -->
+      {% block content %}{% endblock %}
+      <!-- block content: LUBANG. Anaknya ngisi di sini. index.html isi Home, subnet.html isi Subnet, dst -->
+    </div>
+  </div>
+</main></div>
+</body></html>

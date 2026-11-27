@@ -1,0 +1,28 @@
+python -m venv venv
+
+D:\py\saham-scraper> venv\Scripts\activate
+venv\Scripts\deactivate
+
+(venv) D:\py\saham-scraper> pip freeze > requirements.txt
+(venv) D:\py\saham-scraper> type requirements.txt
+(venv) D:\py\saham-scraper> pm2 start venv\Scripts\pythonw.exe --name saham -- saham-idx.py
+
+# 2. Jalanin http server di WSL
+python3 -m http.server 8000
+# biarin jalan, jangan di-close
+
+http://localhost:8000/indodax.html
+cd C:\api-bot\test-indodax
+node test-indodax.js
+curl http://127.0.0.1:3002/api/status
+
+linux:
+source venv/bin/activate
+gunicorn -w 4 -b 0.0.0.0:5000 app:app
+
+venv\Scripts\activate
+pip install -r requirements.txt
+uvicorn main:app --reload
+
+
+Buka http://127.0.0.1:8000

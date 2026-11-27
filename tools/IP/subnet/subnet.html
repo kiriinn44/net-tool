@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Subnet Calculator</h1>
+<form method="POST"><input name="cidr" placeholder="192.168.1.0/24" value="192.168.1.0/24"><button>Hitung</button></form>
+{% if hasil %}
+  {% if hasil.error %}<p style="color:red;">{{ hasil.error }}</p>
+  {% else %}
+  <table>
+    <tr><td>Network</td><td>{{ hasil.network }}</td></tr>
+    <tr><td>Broadcast</td><td>{{ hasil.broadcast }}</td></tr>
+    <tr><td>Netmask</td><td>{{ hasil.netmask }}</td></tr>
+    <tr><td>Jumlah Host</td><td>{{ hasil.jumlah_host }}</td></tr>
+    <tr><td>Range</td><td>{{ hasil.range }}</td></tr>
+    <tr><td>Binary</td><td>{{ hasil.binary }}</td></tr>
+    <tr><td>Jenis</td><td>{{ hasil.is_private }}</td></tr>
+  </table>
+  {% endif %}
+{% endif %}
+{% endblock %}
