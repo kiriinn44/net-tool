@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>🔍 WHOIS Lookup</h1>
+<p>Cek ASN, CIDR, pemilik IP + domain. Tanpa buka web lain. Tinggal tempel IP / domain, pencet Cek.</p>
+
+<form method="POST" action="/ip/whois">
+  <div>
+    <label>IP / Domain</label>
+    <input name="target" value="{{ target or '' }}" placeholder="Contoh: 142.250.72.206 atau youtube.com" required>
+    <p style="color:#94a3b8; font-size:13px; margin:6px 0 0 0;">Otomatis deteksi: kalau lu isi IP, keluar ASN + CIDR. Kalau lu isi domain, keluar registrar + expired.</p>
+  </div>
+  <button type="submit">Cek WHOIS</button>
+</form>
+
+{% if error %}<p style="color:#f87171; margin-top:16px;">{{ error }}</p>{% endif %}
+
+{% if hasil and hasil.tipe == 'IP' %}
+<h2 style="margin-top:24px;">Hasil: {{ hasil.ip }}</h2>
+<table>
+  <tr><td>ASN</td><td><b>{{ hasil.asn }}</b></td></tr>
+  <tr><td>CIDR</td><td><b>{{ hasil.cidr }}</b></td></tr>
+  <tr><td>NetRange</td><td>{{ hasil.net_range }}</td></tr>
+  <tr><td>Nama Network</td><td>{{ hasil.nama_network }}</td></tr>
+  <tr><td>Pemilik / Owner</td><td>{{ hasil.owner }}</td></tr>
+  <tr><td>Negara / Alamat</td><td>{{ hasil.negara }}</td></tr>
+  <tr><td>Jumlah IP di CIDR itu</td><td>{{ hasil.jumlah_ip }} IP</td></tr>
+  <tr><td>Status</td><td>{{ hasil.status }}</td></tr>
+  <tr><td>Abuse / Laporan</td><td>{{ hasil.abuse }}</td></tr>
+</table>
+<h3 style="margin-top:20px;">Buat OpenClash (tinggal copy)</h3>
+<p style="background:#0b1220; padding:12px; border-radius:10px; font-family:monospace; word-break:break-all;">{{ hasil.rule_openclash }}</p>
+<p style="color:#94a3b8; font-size:13px;">Artinya: semua IP di CIDR {{ hasil.cidr }} itu punya {{ hasil.owner }}. Kalau lu mau semua IP itu lewat PROXY, pakai baris di atas. Kalau mau cuma 1 IP doang, ganti CIDR-nya jadi {{ hasil.ip }}/32.</p>
+{% endif %}
+
+{% if hasil and hasil.tipe == 'Domain' %}
+<h2 style="margin-top:24px;">Hasil: {{ hasil.domain }}</h2>
+<table>
+  <tr><td>Domain</td><td><b>{{ hasil.domain }}</b></td></tr>
+  <tr><td>Registrar</td><td>{{ hasil.registrar }}</td></tr>
+  <tr><td>Dibuat</td><td>{{ hasil.dibuat }}</td></tr>
+  <tr><td>Expired</td><td>{{ hasil.expired }}</td></tr>
+  <tr><td>Update Terakhir</td><td>{{ hasil.update_terakhir }}</td></tr>
+  <tr><td>Nameserver</td><td>{{ hasil.nameserver }}</td></tr>
+  <tr><td>Status</td><td>{{ hasil.status }}</td></tr>
+  <tr><td>Abuse / Laporan</td><td>{{ hasil.abuse }}</td></tr>
+</table>
+<p style="color:#94a3b8; font-size:13px; margin-top:12px;">Domain tidak punya ASN / CIDR langsung. ASN / CIDR itu punya IP-nya. Kalau mau tau ASN YouTube, cek IP-nya dulu (nslookup youtube.com), terus cek IP itu di tool ini.</p>
+{% endif %}
+{% endblock %}

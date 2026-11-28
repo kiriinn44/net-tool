@@ -1,3 +1,31 @@
+# KTP .gitignore | Yang TIDAK di-push ke GitHub | Lokasi net-tool/.gitignore
+# File apa: Daftar hitam Git, yang ada di sini TIDAK naik ke GitHub
+# Fungsi: Biar repo ringan, tidak bawa sampah, tidak bawa rahasia
+# Konsep: git add . = ambil semua KECUALI yang ada di sini
+
+# venv: Folder Python, isinya ribuan file library, berat 500MB - 1GB. Jangan di-push
 venv/
-__pycache__
+.venv/
+env/
+
+# pycache: File compile Python otomatis, muncul sendiri tiap jalanin server
 __pycache__/
+*.pyc
+*.pyo
+
+# env rahasia: Ada password / API key / token. Jangan pernah di-push
+.env
+.env.local
+*.key
+*.pem
+
+# editor: Settingan editor masing-masing orang, tidak perlu disamain
+.vscode/
+.idea/
+
+# sistem: File sampah Windows / Mac, muncul sendiri
+.DS_Store
+Thumbs.db
+
+# log: File log server, makin lama makin besar
+*.log

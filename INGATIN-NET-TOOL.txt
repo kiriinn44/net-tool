@@ -1,0 +1,56 @@
+NET-TOOL KTP SIMPEL, LANJUT
+========================================
+Cara pakai file ini:
+Kalau suatu saat chat putus / ganti chat baru, copy SEMUA isi file ini,
+paste ke chat baru, tambah pertanyaan baru kamu di bawahnya.
+Contoh: paste file ini, lalu tulis: "mau nambah DNS Lookup"
+========================================
+
+PROJECT: NET-TOOL
+- Web tool jaringan + security, FastAPI + Jinja2 + HTML + CSS, bukan Flask, bukan Streamlit.
+- Jalan lokal di http://127.0.0.1:8000, online pakai Cloudflare Tunnel + PM2.
+- VPS: tunnel suwegi-lyunx, domain suwegi.my.id, NET-TOOL di net-tool.suwegi.my.id -> 127.0.0.1:8000
+- PM2: nama server net-tool, perintah pm2 start "uvicorn main:app --host 127.0.0.1 --port 8000" --name net-tool
+- Cloudflare: pakai Token, bukan config.yml. Tambah public hostname lewat Dashboard > Tunnels > suwegi-lyunx > + Add route.
+- Repo GitHub: sudah ada push.py, perintah python push.py, .gitignore sudah lengkap.
+
+ATURAN YANG SUDAH DISEPAKATI:
+- Tampilan di browser TETAP SAMA, jangan diubah. Yang berubah cuma cara ngedit di belakang layar.
+- NGGAK PAKAI TAB di dalam halaman. Pindah tool tetap dari SIDEBAR saja, sesuai grupnya.
+- Sidebar: Tool (judul grup, tidak bisa diklik) > IP (induk, bisa diklik, langsung masuk ke halaman IP) > Subnet / Konverter / Cek IP / CIDR (anaknya, jorok ke kanan + garis vertikal).
+- Sidebar di base.html, tampilannya: grup bisa dibuka tutup (details open), menu yang lagi dibuka jadi biru (active).
+- Struktur terlalu mecah itu tidak enak. Solusi tengah: 1 folder per INDUK (IP), 1 HTML per INDUK (ip.html), tapi BELUM dipindah, masih pakai yang lama (per tool 1 folder) sampai paham. Jangan langsung pindah.
+- File-file sudah banyak, jadi tiap file WAJIB ada KTP simpel di atasnya.
+- KTP simpel = File apa / Fungsi / Route / Konsep / Kalau error / Kapan edit / File berhubungan. 1 baris 1 maksud, tidak ada paragraf panjang, tidak ada garis --- di dalam komen HTML karena bikin error.
+- Bahasa: ngomong pakai bahasa Indonesia santai, bro, simpel, jelas, padat, pakai analogi. Jangan formal, jangan panjang-panjang.
+
+STRUKTUR SEKARANG (YANG LAMA, MASIH DIPAKAI):
+tools/IP/subnet/, tools/IP/konverter_ip/, tools/IP/cek_ip/, tools/IP/cidr_range/
+Masing-masing punya: meta.py (KTP tool), router.py (route GET + POST), service.py (rumus saja), xxx.html (tampilan), __init__.py
+
+FILE PENTING YANG SUDAH DIKASIH KTP SIMPEL:
+- config.py = Otak, scan_tools + get_sidebar + render, auto-scan, jangan diedit kalau nambah tool
+- main.py = Pintu masuk, uvicorn main:app, hanya punya route GET / (Home)
+- templates/base.html = Kerangka semua halaman, sidebar + kotak + lubang block content
+- tools/IP/subnet/router.py = Contoh router, GET /subnet buka kosong, POST /subnet hitung
+- .gitignore = Yang tidak di-push, venv + __pycache__ + .env + dll
+- push.py = Script push, git add + commit + pull (kalau gagal skip) + push
+
+TOOL YANG SUDAH ADA (SEMUA OFFLINE, TIDAK FETCH, TIDAK ONLINE):
+- Subnet Calculator, Konverter IP, Cek IP Publik/Privat + Kelas, CIDR Range Calculator
+- Semua rumusnya pakai ipaddress bawaan Python, tidak fetch ke internet.
+- Tool yang baru ditambah: cek_ip (Nomor 1) dan cidr_range (Nomor 2), sudah dibikin file-nya, struktur lama per tool.
+
+REFERENSI YANG SUDAH DIBAHAS:
+- Cloudflare = contoh sidebar + breadcrumb + tabs. Sidebar = pindah menu jauh, Breadcrumb = kasih tau lagi di mana (Tool > IP > Subnet), Tabs = pindah tampilan masih 1 induk. Di NET-TOOL, kita pakai Sidebar + Breadcrumb saja, tidak pakai Tabs.
+- Intercode.info = referensi web tools lain, isinya: Same IP, IP Info, My IP, NoIP Update, DNS Lookup, Nameserver Check, Cookieless Analytics, Hide Referrer. Yang mau ditambah nanti: My IP (paling gampang, online) dan DNS Lookup (grup baru DNS, online).
+
+RENCANA KE DEPAN (BELUM DIKERJAKAN):
+- Pahami dulu yang sekarang (4 tool IP yang sudah jalan di lokal).
+- Nanti kalau sudah paham, pindah ke struktur tengah: 1 folder per INDUK (IP), 1 HTML per INDUK (ip.html), langkahnya ada di file LANGKAH-GANTI-KE-IP.txt.
+- Nanti nambah grup baru DNS (DNS Lookup + Nameserver Check) dan Security, pakai pola yang sama.
+- Nanti nambah My IP + IP Info (online, fetch), beda dengan 4 tool sekarang yang offline.
+- Online sudah siap: VPS + domain + tunnel sudah ada, tinggal + Add route net-tool.suwegi.my.id -> 127.0.0.1:8000 + pm2 start net-tool.
+
+KALAU MAU NYAMBUNG LAGI:
+Kirim: NET-TOOL KTP SIMPEL, LANJUT + paste file ini + pertanyaan baru.

@@ -1,31 +1,39 @@
-/* ========== DASAR ========== */
+/* KTP style.css | Semua warna + bentuk website | Lokasi net-tool/static/style.css */
+/* File apa: CSS-nya NET-TOOL, yang ngatur warna, kotak bulat, sidebar, form, tombol */
+/* Fungsi: Biar semua halaman tampilannya sama, tidak perlu tulis style di tiap HTML */
+/* Route: Tidak punya route, di-load dari base.html lewat link /static/style.css */
+/* Konsep: 1 CSS dipakai semua halaman. Mau ganti warna, edit sini saja, semua ikut berubah */
+/* Kalau error: Website jadi polos, tidak ada warna, tidak ada kotak bulat */
+/* Kapan edit: Mau ganti warna, ganti bulat, ganti jarak, ganti bentuk form, edit sini */
+
+/* DASAR */
 * { box-sizing: border-box; }
 body { background: #0b1220; color: white; font-family: 'Segoe UI', sans-serif; margin: 0; padding: 0; }
 h1 { margin-top: 0; font-size: 28px; }
-
-/* ========== LAYOUT: KIRI + KANAN SEIMBANG ========== */
+.breadcrumb { color: #94a3b8; font-size: 13px; margin: 0 0 12px 0; }
+/* LAYOUT: KIRI + KANAN SEIMBANG */
 .layout { display: flex; min-height: 100vh; }
 .konten {
   flex: 1;
   padding: 32px;
   display: flex;
-  justify-content: center; /* Bikin kotak di tengah, nggak nempel kiri */
-  align-items: flex-start; /* Biar kotak nggak ketarik ke bawah */
+  justify-content: center;
+  align-items: flex-start;
 }
 
-/* ========== KOTAK KONTEN: BULAT + BAYANGAN, NGGAK TAJEM LAGI ========== */
+/* KOTAK KONTEN: BULAT + BAYANGAN */
 .kotak {
   background: #1e293b;
   padding: 32px;
-  border-radius: 20px; /* Tadi 15px, sekarang 20px, lebih bulat, lebih modern */
+  border-radius: 20px;
   width: 100%;
-  max-width: 720px; /* Ini kuncinya: jangan full 100%, kasih batas biar seimbang */
+  max-width: 720px;
   margin: 0 auto;
-  box-shadow: 0 20px 40px rgba(0,0,0,0.35); /* Bayangan biar keliatan ngangkat */
+  box-shadow: 0 20px 40px rgba(0,0,0,0.35);
   border: 1px solid #334155;
 }
 
-/* ========== SIDEBAR ========== */
+/* SIDEBAR */
 .sidebar {
   width: 260px;
   background: #111c33;
@@ -44,7 +52,6 @@ h1 { margin-top: 0; font-size: 28px; }
   display: block; width: 100%; cursor: pointer;
   padding: 12px 16px; border-radius: 12px; font-weight: bold; list-style: none;
 }
-/* Segitiga modern: chevron › yang muter */
 .sidebar details summary {
   position: relative;
   padding-right: 32px;
@@ -72,23 +79,30 @@ h1 { margin-top: 0; font-size: 28px; }
 .sidebar details a:hover { background: #0b1220; color: #38bdf8; }
 .sidebar details a.active { background: #1e293b; color: #38bdf8; font-weight: bold; border: 1px solid #334155; }
 
-/* ========== FORM: INPUT + TOMBOL SEJAJAR, NGGAK MIRING ========== */
-form { display: flex; gap: 10px; margin-top: 16px; }
-input {
-  flex: 1; padding: 12px 14px; border-radius: 12px; border: 1px solid #334155;
+/* FORM: INI YANG DIBENERIN, BIANG KEROKNYA DI SINI */
+/* Dulu: form display flex, jadi semua form 1 baris ke samping, kejepit, input kecil */
+/* Sekarang: form display block, ditumpuk ke bawah, input lebar penuh, bisa diketik */
+/* Aturan: Semua form di dalam kotak, ditumpuk ke bawah. Jangan diubah jadi flex lagi, kecuali pakai class khusus */
+.kotak form { display: block; width: 100%; margin-top: 16px; }
+.kotak form div { display: block; width: 100%; margin-bottom: 14px; }
+.kotak label { display: block; margin-bottom: 6px; color: #94a3b8; font-size: 13px; }
+.kotak input {
+  display: block; width: 100%; box-sizing: border-box;
+  padding: 12px 14px; border-radius: 12px; border: 1px solid #334155;
   background: #0b1220; color: white; outline: none; font-size: 15px;
 }
-input:focus { border-color: #38bdf8; }
-button {
+.kotak input:focus { border-color: #38bdf8; }
+.kotak button {
+  display: block; width: 100%;
   padding: 12px 22px; background: #22c55e; border: none; border-radius: 12px;
-  cursor: pointer; font-weight: bold; color: #0b1220; font-size: 15px; white-space: nowrap;
+  cursor: pointer; font-weight: bold; color: #0b1220; font-size: 15px;
 }
-button:hover { background: #16a34a; }
+.kotak button:hover { background: #16a34a; }
 table { width: 100%; margin-top: 20px; border-collapse: collapse; }
 td { padding: 10px 8px; border-bottom: 1px solid #334155; }
 td:first-child { color: #94a3b8; width: 35%; }
 
-/* ========== KARTU HOME ========== */
+/* KARTU HOME */
 .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 24px; }
 .card {
   background: #0b1220; padding: 22px; border-radius: 16px; text-decoration: none;
@@ -98,23 +112,23 @@ td:first-child { color: #94a3b8; width: 35%; }
 .card h3 { margin: 0 0 6px 0; color: #38bdf8; }
 .card p { margin: 0; color: #94a3b8; font-size: 13px; }
 
-/* ========== HP ========== */
+/* HP */
 @media (max-width: 768px) {
   .layout { flex-direction: column; }
   .sidebar { width: 100%; border-right: none; border-bottom: 1px solid #1e293b; }
   .konten { padding: 16px; }
   .grid { grid-template-columns: 1fr; }
-  form { flex-direction: column; }
 }
-/* ========== GARIS PANDUAN ALA CLOUDFLARE: 1 GARIS PANJANG PER GRUP ========== */
+
+/* GARIS PANDUAN ALA CLOUDFLARE: 1 GARIS PANJANG PER GRUP */
 .sidebar details {
   position: relative;
   margin-left: 14px;
   padding-left: 14px;
-  border-left: 1px solid #334155; /* INI GARIS MERAH YANG LU MAKSUD, CUMA 1 GARIS */
+  border-left: 1px solid #334155;
 }
 .sidebar details summary {
-  margin-left: -28px; /* Judulnya balik ke kiri, biar nggak ikut kejorok */
+  margin-left: -28px;
   padding-left: 16px;
 }
 .sidebar details a {
@@ -125,7 +139,7 @@ td:first-child { color: #94a3b8; width: 35%; }
   text-decoration: none;
   font-size: 14px;
   margin-left: 0;
-  border-left: none; /* Anaknya nggak perlu garis lagi, karena udah ada garis grupnya */
+  border-left: none;
 }
 .sidebar details a:hover {
   background: #0b1220;
@@ -134,17 +148,7 @@ td:first-child { color: #94a3b8; width: 35%; }
 .sidebar details a.active {
   background: #1e293b;
   color: #38bdf8;
-  border-left: 2px solid #38bdf8; /* Kalau lagi dibuka, garisnya jadi biru di item itu doang */
+  border-left: 2px solid #38bdf8;
   margin-left: -15px;
   padding-left: 27px;
-}
-.sidebar details a:hover {
-  border-left-color: #38bdf8;
-}
-.sidebar details a.active {
-  border-left-color: #38bdf8;
-  background: #0b1220;
-}
-.sidebar details a.active::before {
-  background: #38bdf8;
 }
