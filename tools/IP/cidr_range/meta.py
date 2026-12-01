@@ -4,4 +4,5 @@ URL = "/ip/cidr-range"
 GROUP = "Tool"
 PARENT = "IP"
 ICON = ""
-ORDER = 4
+ORDER = 2
+

@@ -22,26 +22,40 @@
         <details open>
           <!-- details open: Grup yang bisa dibuka tutup, open = default terbuka. summary = judul grup, misal Tool -->
           <summary>{{ g.grup }}</summary>
-          {% for item in g.menus %}
-            <!-- item: 1 tool di grup itu. url + icon + nama dari meta.py tool itu. active = menu yang lagi dibuka jadi biru -->
-            <a href="{{ item.url }}" class="{% if request.url.path == item.url %}active{% endif %}">{{ item.icon }} {{ item.nama }}</a>
-          {% endfor %}
+          {% if g.parents %}
+            {% for p in g.parents %}
+              {% if p.parent %}
+              <p class="parent-title">{{ p.parent }}</p>
+              {% endif %}
+              {% for item in p.menus %}
+                <!-- item: 1 tool di grup itu. url + icon + nama dari meta.py tool itu. active = menu yang lagi dibuka jadi biru -->
+                <a href="{{ item.url }}" class="{% if request.url.path == item.url %}active{% endif %}">{{ item.icon }} {{ item.nama }}</a>
+              {% endfor %}
+            {% endfor %}
+          {% else %}
+            {% for item in g.menus %}
+              <a href="{{ item.url }}" class="{% if request.url.path == item.url %}active{% endif %}">{{ item.icon }} {{ item.nama }}</a>
+            {% endfor %}
+          {% endif %}
         </details>
       {% endfor %}
     {% endif %}
   </aside>
 <main class="konten">
-  <!-- konten: Bagian kanan, tempat isi tiap halaman -->
+  <!-- FIX: Breadcrumb dipindah ke pojok kiri atas konten, di luar kotak tengah. Biar tidak ikut ke tengah kayak di screenshot -->
+  {% if breadcrumb %}
+  <!-- breadcrumb: Tulisan kecil di pojok kiri atas konten, misal Tool > IP > Konverter IP. Datang dari render di config.py -->
+  <p class="breadcrumb breadcrumb-pojok">{{ breadcrumb }}</p>
+  {% endif %}
+  <!-- konten-tengah: Pembungkus kotak, biar kotak tetap di tengah, breadcrumb tetap di pojok kiri -->
+  <div class="konten-tengah">
   <div style="width:100%; max-width:720px;">
-    {% if breadcrumb %}
-    <!-- breadcrumb: Tulisan kecil di atas kotak, misal Tool > IP > Subnet. Datang dari render di config.py -->
-    <p class="breadcrumb">{{ breadcrumb }}</p>
-    {% endif %}
     <div class="kotak">
       <!-- kotak: Kotak tempat isi halaman. Gaya kotak di style.css -->
       {% block content %}{% endblock %}
       <!-- block content: LUBANG. Anaknya ngisi di sini. index.html isi Home, subnet.html isi Subnet, dst -->
     </div>
+  </div>
   </div>
 </main></div>
 </body></html>
