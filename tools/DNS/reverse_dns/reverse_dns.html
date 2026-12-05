@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Reverse DNS Lookup</h1>
+<p>Cari PTR record untuk alamat IPv4 atau IPv6.</p>
+
+<form method="POST" class="dns-tool-form">
+  <div class="dns-tool-form-row">
+    <div class="dns-tool-field">
+      <label for="reverse-ip">Alamat IP</label>
+      <input id="reverse-ip" class="dns-tool-control" name="target" value="{{ target }}" placeholder="185.199.108.153" required>
+    </div>
+    <button class="dns-tool-submit" type="submit">Cari PTR</button>
+  </div>
+</form>
+
+{% if error %}
+<p class="dns-tool-status warning" role="alert">{{ error }}</p>
+{% endif %}
+
+{% if hasil %}
+<h2 style="margin-top:24px;">Hasil Reverse DNS</h2>
+<table class="result-table">
+  <tr><td>IP yang dicek</td><td>{{ hasil.ip }}</td></tr>
+  <tr><td>Hostname</td><td>{{ hasil.hostname or "Tidak ada PTR record" }}</td></tr>
+  <tr><td>Status</td><td>{{ hasil.status }}</td></tr>
+</table>
+{% endif %}
+{% endblock %}

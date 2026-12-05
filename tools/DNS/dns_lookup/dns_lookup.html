@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block content %}
+<style>
+  .card form > .ip-form-grid.dns-form-fields { display: flex; align-items: stretch; }
+  .card form > .ip-form-grid.dns-form-fields > .ip-form-field { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+  .dns-form-control { display: block; width: 100%; height: 46px; min-width: 0; box-sizing: border-box; padding: clamp(10px, 1vw, 12px) clamp(12px, 1.2vw, 14px); border: 1px solid #334155; border-radius: 12px; background: var(--input-bg); color: white; outline: none; font-family: inherit; font-size: clamp(0.9rem, 0.85rem + 0.2vw, 1rem); line-height: 1.2; }
+  select.dns-form-control { appearance: none; background-image: linear-gradient(45deg, transparent 50%, white 50%), linear-gradient(135deg, white 50%, transparent 50%); background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50%; background-repeat: no-repeat; background-size: 5px 5px; }
+  .dns-form-control:focus { border-color: #38bdf8; }
+  @media (max-width: 420px) {
+    .card form > .ip-form-grid.dns-form-fields { flex-direction: column; }
+    .card form > .ip-form-grid.dns-form-fields > .ip-form-field { flex: none; }
+  }
+</style>
+<h1>DNS Lookup & Belajar DNS</h1>
+<p>Cari DNS record sebuah domain, atau masukkan alamat IP untuk mencari PTR. Query memakai Cloudflare DNS-over-HTTPS.</p>
+
+<form method="POST">
+  <div class="ip-form-grid dns-form-fields">
+    <div class="ip-form-field">
+      <label>Domain atau alamat IP</label>
+      <input class="dns-form-control" name="target" value="{{ target }}" placeholder="contoh.com atau 8.8.8.8" required>
+    </div>
+    <div class="ip-form-field">
+      <label>Jenis record</label>
+      <select class="dns-form-control" name="record_type">
+        {% for jenis in record_types %}
+        <option value="{{ jenis }}" {% if record_type == jenis %}selected{% endif %}>{{ jenis }}</option>
+        {% endfor %}
+      </select>
+    </div>
+  </div>
+  <button type="submit">Lookup DNS</button>
+</form>
+
+{% if error %}
+<p style="color:#fca5a5; margin-top:16px;">{{ error }}</p>
+{% endif %}
+
+{% if hasil %}
+<h2 style="margin-top:24px;">{{ hasil.record_type }} record untuk {{ hasil.query_name }}</h2>
+<p>{{ hasil.explanation }}</p>
+<p><b>Status:</b> {{ hasil.status }}</p>
+{% if hasil.records %}
+<div class="table-wrap dns-lookup-results">
+  <table>
+    <thead>
+      <tr><th>Nama</th><th>Jenis</th><th>TTL (detik)</th><th>Data</th></tr>
+    </thead>
+    <tbody>
+      {% for record in hasil.records %}
+      <tr>
+        <td>{{ record.name }}</td>
+        <td>{{ record.type }}</td>
+        <td>{{ record.ttl }}</td>
+        <td class="{% if record.type in ['A', 'AAAA'] %}dns-ip{% endif %}">{{ record.data }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<p>Tidak ada record {{ hasil.record_type }} yang ditemukan untuk nama ini.</p>
+{% endif %}
+<p style="color:#cbd5e1; font-size:13px;">Resolver: {{ hasil.resolver }}. TTL menunjukkan berapa lama jawaban dapat disimpan di cache DNS.</p>
+{% endif %}
+
+{% if global %}
+<section aria-labelledby="dns-global-heading" style="margin-top:28px; min-width:0; width:100%;">
+  <h2 id="dns-global-heading">Propagasi Global: {{ global.propagated }}/{{ global.total }} ({{ global.percentage }}%)</h2>
+  <div role="progressbar" aria-label="Propagasi DNS global" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ global.percentage }}" style="height:12px; width:100%; overflow:hidden; border-radius:999px; background:#0f172a;">
+    <div style="height:100%; width:{{ global.percentage }}%; border-radius:inherit; background:#38bdf8; transition:width 0.2s ease;"></div>
+  </div>
+  <div class="table-wrap" style="margin-top:16px;">
+    <table style="width:100%; min-width:0; table-layout:fixed; white-space:normal;">
+      <thead>
+        <tr>
+          <th style="width:25%; text-align:left;">Nama Resolver</th>
+          <th style="width:22%; text-align:left;">Status</th>
+          <th style="text-align:left;">Hasil Data</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for result in global.results %}
+        <tr>
+          <td style="white-space:normal; overflow-wrap:anywhere;">{{ result.resolver }}</td>
+          <td style="white-space:normal; overflow-wrap:anywhere;">{{ result.status }}</td>
+          <td style="white-space:normal; overflow-wrap:anywhere;">
+            {% if result.records %}
+              {% for record in result.records %}
+              <div>{{ record.type }}: {{ record.data }} (TTL {{ record.ttl }})</div>
+              {% endfor %}
+            {% else %}
+              Tidak ada data record.
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+
+<h2 style="margin-top:28px;">Belajar jenis DNS record</h2>
+<table class="info-table dns-record-types">
+  {% for jenis, penjelasan in record_descriptions.items() %}
+  <tr><td>{{ jenis }}</td><td>{{ penjelasan }}</td></tr>
+  {% endfor %}
+</table>
+{% endblock %}

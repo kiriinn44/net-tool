@@ -6,56 +6,228 @@
 <!-- Kalau error: Semua halaman ikut error, karena semua minjem kerangka dari sini -->
 <!-- Kapan edit: Mau ganti yang muncul di semua halaman, edit sini. Mau ganti Home doang, edit index.html. Mau nambah tool, jangan edit sini -->
 <!DOCTYPE html>
-<html><head><link rel="stylesheet" href="/static/style.css"><title>NET-TOOL</title></head>
+<html><head><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/static/style.css"><title>NET-TOOL</title></head>
 <!-- head: Panggil CSS di static/style.css + judul tab browser NET-TOOL -->
 <body>
 <div class="layout">
 <!-- layout: Pembungkus sidebar kiri + konten kanan, biar berdampingan -->
-  <aside class="sidebar">
+  <aside class="sidebar" id="site-sidebar" aria-label="Navigasi utama">
     <!-- sidebar: Menu kiri, muncul di semua halaman -->
-    <h2>🌐 NET-TOOL</h2>
+    <div class="sidebar-header">
+      <h2><span class="sidebar-brand-icon" aria-hidden="true">🌐</span><span class="sidebar-label">NET-TOOL</span></h2>
+      <button type="button" class="sidebar-toggle" aria-label="Lipat sidebar" title="Lipat sidebar" aria-controls="site-sidebar">
+        <span aria-hidden="true">☰</span>
+      </button>
+    </div>
     <p class="sidebar-sub">Belajar Jaringan & Security</p>
-    <a href="/" class="menu-home">🏠 Home</a>
+    <a href="/" class="menu-home" title="Home" aria-label="Home"><span class="sidebar-icon" aria-hidden="true">🏠</span><span class="sidebar-label">Home</span></a>
     <!-- sidebar di bawah ini otomatis dari config.py, bukan ditulis manual. Tambah tool = tambah folder + meta.py, sidebar nambah sendiri -->
     {% if sidebar %}
       {% for g in sidebar %}
         <details open>
           <!-- details open: Grup yang bisa dibuka tutup, open = default terbuka. summary = judul grup, misal Tool -->
-          <summary>{{ g.grup }}</summary>
+          <summary title="{{ g.grup }}" aria-label="{{ g.grup }}"><span class="sidebar-label">{{ g.grup }}</span></summary>
           {% if g.parents %}
+            {% set group_index = loop.index %}
             {% for p in g.parents %}
               {% if p.parent %}
-              <p class="parent-title">{{ p.parent }}</p>
+              {% set submenu_id = "sidebar-submenu-" ~ group_index ~ "-" ~ loop.index %}
+              <button type="button" class="sidebar-group-btn" data-group="{{ g.grup }}:{{ p.parent }}" title="{{ p.parent }}" aria-label="{{ p.parent }}" aria-expanded="false" aria-controls="{{ submenu_id }}">
+                <span class="sidebar-label">{{ p.parent }}</span>
+                <span class="sidebar-arrow" aria-hidden="true">&gt;</span>
+              </button>
+              <div class="sidebar-submenu" id="{{ submenu_id }}">
+                {% for item in p.menus %}
+                <a href="{{ item.url }}" title="{{ item.nama }}" aria-label="{{ item.nama }}" class="{% if request.url.path == item.url %}active{% endif %}"><span class="sidebar-icon" aria-hidden="true">{{ item.icon }}</span><span class="sidebar-label">{{ item.nama }}</span></a>
+                {% endfor %}
+              </div>
+              {% else %}
+              <div class="sidebar-submenu open">
+                {% for item in p.menus %}
+                <a href="{{ item.url }}" title="{{ item.nama }}" aria-label="{{ item.nama }}" class="{% if request.url.path == item.url %}active{% endif %}"><span class="sidebar-icon" aria-hidden="true">{{ item.icon }}</span><span class="sidebar-label">{{ item.nama }}</span></a>
+                {% endfor %}
+              </div>
               {% endif %}
-              {% for item in p.menus %}
-                <!-- item: 1 tool di grup itu. url + icon + nama dari meta.py tool itu. active = menu yang lagi dibuka jadi biru -->
-                <a href="{{ item.url }}" class="{% if request.url.path == item.url %}active{% endif %}">{{ item.icon }} {{ item.nama }}</a>
-              {% endfor %}
             {% endfor %}
           {% else %}
-            {% for item in g.menus %}
-              <a href="{{ item.url }}" class="{% if request.url.path == item.url %}active{% endif %}">{{ item.icon }} {{ item.nama }}</a>
-            {% endfor %}
+            <div class="sidebar-submenu open">
+              {% for item in g.menus %}
+              <a href="{{ item.url }}" title="{{ item.nama }}" aria-label="{{ item.nama }}" class="{% if request.url.path == item.url %}active{% endif %}"><span class="sidebar-icon" aria-hidden="true">{{ item.icon }}</span><span class="sidebar-label">{{ item.nama }}</span></a>
+              {% endfor %}
+            </div>
           {% endif %}
         </details>
       {% endfor %}
     {% endif %}
+    <div class="sidebar-resize-handle" role="separator" aria-orientation="vertical" aria-label="Ubah lebar sidebar" title="Seret untuk mengubah lebar; klik dua kali untuk reset"></div>
   </aside>
-<main class="konten">
+<main class="page">
+  <button type="button" class="mobile-menu-toggle" aria-label="Buka navigasi" aria-controls="site-sidebar" aria-expanded="false">
+    <span aria-hidden="true">☰</span><span>Menu</span>
+  </button>
   <!-- FIX: Breadcrumb dipindah ke pojok kiri atas konten, di luar kotak tengah. Biar tidak ikut ke tengah kayak di screenshot -->
   {% if breadcrumb %}
   <!-- breadcrumb: Tulisan kecil di pojok kiri atas konten, misal Tool > IP > Konverter IP. Datang dari render di config.py -->
   <p class="breadcrumb breadcrumb-pojok">{{ breadcrumb }}</p>
   {% endif %}
-  <!-- konten-tengah: Pembungkus kotak, biar kotak tetap di tengah, breadcrumb tetap di pojok kiri -->
-  <div class="konten-tengah">
-  <div style="width:100%; max-width:720px;">
-    <div class="kotak">
-      <!-- kotak: Kotak tempat isi halaman. Gaya kotak di style.css -->
-      {% block content %}{% endblock %}
-      <!-- block content: LUBANG. Anaknya ngisi di sini. index.html isi Home, subnet.html isi Subnet, dst -->
-    </div>
-  </div>
+  <div class="card">
+    <!-- card: Container utama konten tool, gaya globalnya ada di style.css -->
+    {% block content %}{% endblock %}
+    <!-- block content: LUBANG. Anaknya ngisi di sini. index.html isi Home, subnet.html isi Subnet, dst -->
   </div>
 </main></div>
+<button type="button" class="sidebar-backdrop" aria-label="Tutup navigasi" tabindex="-1"></button>
+<script>
+  document.querySelectorAll(".sidebar-group-btn").forEach(function (button) {
+    var submenu = button.nextElementSibling;
+    var arrow = button.querySelector(".sidebar-arrow");
+    var active = submenu.querySelector("a.active") !== null;
+    var storageKey = "net-tool:sidebar:" + button.dataset.group;
+    var savedState = null;
+
+    try {
+      savedState = localStorage.getItem(storageKey);
+    } catch (error) {
+      console.warn("Status sidebar tidak bisa dibaca dari localStorage.", error);
+    }
+
+    function setOpen(isOpen, saveState) {
+      submenu.classList.toggle("open", isOpen);
+      arrow.classList.toggle("rotate", isOpen);
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-expanded", String(isOpen));
+
+      if (saveState) {
+        try {
+          localStorage.setItem(storageKey, isOpen ? "open" : "closed");
+        } catch (error) {
+          console.warn("Status sidebar tidak bisa disimpan ke localStorage.", error);
+        }
+      }
+    }
+
+    setOpen(savedState === null ? active : savedState === "open", false);
+    button.addEventListener("click", function () {
+      setOpen(!submenu.classList.contains("open"), true);
+    });
+  });
+
+  (function () {
+    var layout = document.querySelector(".layout");
+    var sidebar = document.querySelector(".sidebar");
+    var resizeHandle = document.querySelector(".sidebar-resize-handle");
+    var sidebarToggle = document.querySelector(".sidebar-toggle");
+    var mobileToggle = document.querySelector(".mobile-menu-toggle");
+    var backdrop = document.querySelector(".sidebar-backdrop");
+    var widthKey = "net-tool-sidebar-width";
+    var collapsedKey = "net-tool-sidebar-collapsed";
+    var defaultWidth = 240;
+    var minWidth = 220;
+    var maxWidth = 420;
+    var mobileQuery = window.matchMedia("(max-width: 767px)");
+    var tabletQuery = window.matchMedia("(min-width: 768px) and (max-width: 1024px)");
+    var savedWidth = null;
+    var savedCollapsed = null;
+
+    try {
+      savedWidth = localStorage.getItem(widthKey);
+      savedCollapsed = localStorage.getItem(collapsedKey);
+    } catch (error) {
+      console.warn("Pengaturan sidebar tidak bisa dibaca dari localStorage.", error);
+    }
+
+    var sidebarWidth = Number(savedWidth);
+    if (!Number.isFinite(sidebarWidth) || sidebarWidth < minWidth || sidebarWidth > maxWidth) {
+      sidebarWidth = defaultWidth;
+    }
+    var isCollapsed = savedCollapsed === null ? tabletQuery.matches : savedCollapsed === "true";
+
+    function saveSetting(key, value) {
+      try {
+        localStorage.setItem(key, value);
+      } catch (error) {
+        console.warn("Pengaturan sidebar tidak bisa disimpan ke localStorage.", error);
+      }
+    }
+
+    function applySidebarState() {
+      layout.classList.toggle("is-collapsed", isCollapsed && !mobileQuery.matches);
+      layout.style.setProperty("--sidebar-width", sidebarWidth + "px");
+      sidebarToggle.setAttribute("aria-label", isCollapsed ? "Buka sidebar" : "Lipat sidebar");
+      sidebarToggle.title = isCollapsed ? "Buka sidebar" : "Lipat sidebar";
+      mobileToggle.setAttribute("aria-expanded", String(layout.classList.contains("mobile-open")));
+    }
+
+    function setCollapsed(collapsed, persist) {
+      isCollapsed = collapsed;
+      if (persist) savedCollapsed = String(collapsed);
+      applySidebarState();
+      if (persist) saveSetting(collapsedKey, String(collapsed));
+    }
+
+    function closeMobileSidebar() {
+      layout.classList.remove("mobile-open");
+      applySidebarState();
+    }
+
+    function updateViewportMode() {
+      if (mobileQuery.matches) {
+        closeMobileSidebar();
+        return;
+      }
+      layout.classList.remove("mobile-open");
+      if (savedCollapsed === null) {
+        setCollapsed(tabletQuery.matches, false);
+      } else {
+        applySidebarState();
+      }
+    }
+
+    applySidebarState();
+    updateViewportMode();
+
+    sidebarToggle.addEventListener("click", function () {
+      setCollapsed(!isCollapsed, true);
+    });
+
+    mobileToggle.addEventListener("click", function () {
+      layout.classList.add("mobile-open");
+      applySidebarState();
+    });
+    backdrop.addEventListener("click", closeMobileSidebar);
+    sidebar.addEventListener("click", function (event) {
+      if (mobileQuery.matches && event.target.closest("a")) closeMobileSidebar();
+    });
+
+    resizeHandle.addEventListener("pointerdown", function (event) {
+      if (mobileQuery.matches) return;
+      event.preventDefault();
+      sidebar.classList.add("is-resizing");
+      resizeHandle.setPointerCapture(event.pointerId);
+      function resize(moveEvent) {
+        sidebarWidth = Math.max(minWidth, Math.min(maxWidth, moveEvent.clientX - sidebar.getBoundingClientRect().left + resizeHandle.offsetWidth / 2));
+        layout.style.setProperty("--sidebar-width", sidebarWidth + "px");
+      }
+      function finish() {
+        sidebar.classList.remove("is-resizing");
+        resizeHandle.removeEventListener("pointermove", resize);
+        resizeHandle.removeEventListener("pointerup", finish);
+        resizeHandle.removeEventListener("pointercancel", finish);
+        saveSetting(widthKey, String(Math.round(sidebarWidth)));
+      }
+      resizeHandle.addEventListener("pointermove", resize);
+      resizeHandle.addEventListener("pointerup", finish);
+      resizeHandle.addEventListener("pointercancel", finish);
+    });
+
+    resizeHandle.addEventListener("dblclick", function () {
+      sidebarWidth = defaultWidth;
+      layout.style.setProperty("--sidebar-width", defaultWidth + "px");
+      saveSetting(widthKey, String(defaultWidth));
+    });
+
+    mobileQuery.addEventListener("change", updateViewportMode);
+    tabletQuery.addEventListener("change", updateViewportMode);
+  })();
+</script>
 </body></html>

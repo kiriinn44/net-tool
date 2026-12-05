@@ -12,6 +12,7 @@
 from fastapi import APIRouter, Request, Form
 from fastapi.templating import Jinja2Templates
 from .service import hitung_subnet
+from .meta import URL
 from config import render
 
 # router: Wadah route Subnet. Nanti didaftarin ke main.py lewat scan_tools di config.py
@@ -20,14 +21,14 @@ router = APIRouter()
 templates = Jinja2Templates(directory=["tools/IP/subnet", "templates"])
 
 # Route 1: GET /subnet = Buka halaman Subnet pertama kali, form masih kosong, hasil None
-@router.get("/subnet")
+@router.get(URL)
 def halaman(request: Request):
     # render: Tampilin subnet.html + sidebar otomatis + hasil kosong
     return render(request, templates, "subnet.html", {"hasil": None})
 
 # Route 2: POST /subnet = Setelah klik tombol Hitung di form, data form dikirim ke sini
 # cidr: Ambil input dari form yang name="cidr", wajib diisi, kalau kosong error
-@router.post("/subnet")
+@router.post(URL)
 def hitung(request: Request, cidr: str = Form(...)):
     try:
         # Lempar input ke rumus di service.py, simpan hasilnya

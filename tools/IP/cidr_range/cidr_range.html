@@ -2,21 +2,27 @@
 {% block content %}
 <h1>CIDR Range Calculator</h1>
 <p>Kebalikan Subnet. Kasih IP Awal + IP Akhir, keluar CIDR-nya.</p>
-<form method="POST" action="/ip/cidr-range">
-  <label>IP Awal</label><br>
-  <input name="ip_awal" value="{{ ip_awal }}" placeholder="192.168.1.0" required><br><br>
-  <label>IP Akhir</label><br>
-  <input name="ip_akhir" value="{{ ip_akhir }}" placeholder="192.168.1.255" required><br><br>
+<form method="POST">
+  <div class="ip-form-grid">
+    <div class="ip-form-field">
+      <label>IP Awal</label>
+      <input name="ip_awal" value="{{ ip_awal }}" placeholder="192.168.1.0" required>
+    </div>
+    <div class="ip-form-field">
+      <label>IP Akhir</label>
+      <input name="ip_akhir" value="{{ ip_akhir }}" placeholder="192.168.1.255" required>
+    </div>
+  </div>
   <button type="submit">Hitung CIDR</button>
 </form>
 {% if error %}<p>{{ error }}</p>{% endif %}
 {% if hasil %}
-<table>
-  <tr><td>Range</td><td>{{ hasil.ip_awal }} - {{ hasil.ip_akhir }}</td></tr>
-  <tr><td>CIDR Utama</td><td>{{ hasil.cidr_utama }}</td></tr>
-  <tr><td>Netmask</td><td>{{ hasil.netmask_utama }}</td></tr>
-  <tr><td>Jumlah IP</td><td>{{ hasil.jumlah_ip }} IP</td></tr>
-  <tr><td>Jumlah Host</td><td>{{ hasil.jumlah_host }} host</td></tr>
+<table class="result-table">
+    <tr><td>Range</td><td>{{ hasil.ip_awal }} - {{ hasil.ip_akhir }}</td></tr>
+    <tr><td>CIDR Utama</td><td>{{ hasil.cidr_utama }}</td></tr>
+    <tr><td>Netmask</td><td>{{ hasil.netmask_utama }}</td></tr>
+    <tr><td>Jumlah IP</td><td>{{ hasil.jumlah_ip }} IP</td></tr>
+    <tr><td>Jumlah Host</td><td>{{ hasil.jumlah_host }} host</td></tr>
 </table>
 <p>{{ hasil.penjelasan }}</p>
 {% endif %}

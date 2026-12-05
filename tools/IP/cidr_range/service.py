@@ -1,4 +1,11 @@
-# tools/IP/cidr_range/service.py - Cuma rumus, tidak ada router / HTML
+# KTP service.py | Rumus CIDR Range | tools/IP/cidr_range/service.py
+# File apa: Mengubah rentang IP jadi daftar network yang pas dan supernet terkecil.
+# Fungsi: Menghitung CIDR, jumlah IP, dan jumlah host untuk IPv4/IPv6.
+# Route: Dipanggil router.py pada POST /ip/cidr-range.
+# Konsep: Pakai ipaddress bawaan Python; prefix mengikuti panjang alamat IP.
+# Kalau error: ValueError diteruskan ke router.py untuk ditampilkan ke halaman.
+# Kapan edit: Ubah rumus CIDR/range di sini, bukan route atau tampilan.
+# File berhubungan: router.py, cidr_range.html, meta.py.
 import ipaddress
 
 def range_ke_cidr(ip_awal: str, ip_akhir: str):
@@ -15,6 +22,7 @@ def range_ke_cidr(ip_awal: str, ip_akhir: str):
     # Kalau cuma 1 network, itu jawaban paling bersih
     if len(networks) == 1:
         net = networks[0]
+        jumlah_host = net.num_addresses if net.version == 6 else max(net.num_addresses - 2, 0)
         return {
             "ip_awal": str(start),
             "ip_akhir": str(end),
@@ -24,23 +32,17 @@ def range_ke_cidr(ip_awal: str, ip_akhir: str):
             "prefix_utama": net.prefixlen,
             "netmask_utama": str(net.netmask),
             "jumlah_ip": net.num_addresses,
-            "jumlah_host": max(net.num_addresses - 2, 0),
+            "jumlah_host": jumlah_host,
             "penjelasan": f"Range ini pas 1 network: {net} (/{net.prefixlen}). Ini yang dipakai di firewall / allowlist."
         }
     else:
         # Kalau tidak pas 1 network, kasih daftarnya + network terkecil yang menutupi semua
-        supernet = networks[0].supernet(new_prefix=0) if False else None
-        # Cari supernet terkecil yang menampung start-end
-        # Cara gampang: coba dari /32 turun sampai ketemu yang menampung
-        for prefix in range(32, -1, -1):
-            # Buat network dari IP awal dengan prefix ini
-            try:
-                cand = ipaddress.ip_network(f"{start}/{prefix}", strict=False)
-                if start in cand and end in cand:
-                    supernet = cand
-                    break
-            except:
-                continue
+        supernet = ipaddress.ip_network(f"{start}/0", strict=False)
+        for prefix in range(start.max_prefixlen, -1, -1):
+            cand = ipaddress.ip_network(f"{start}/{prefix}", strict=False)
+            if end in cand:
+                supernet = cand
+                break
         total_ip = int(end) - int(start) + 1
         return {
             "ip_awal": str(start),

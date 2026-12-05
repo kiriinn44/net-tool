@@ -8,6 +8,10 @@
 from pathlib import Path
 import importlib
 import traceback
+from functools import lru_cache
+
+
+@lru_cache(maxsize=1)
 def scan_tools():
     groups = {}
     routers = []
@@ -20,9 +24,15 @@ def scan_tools():
         try:
             meta_mod = importlib.import_module(f"{'.'.join(tool_dir.parts)}.meta")
             router_mod = importlib.import_module(f"{'.'.join(tool_dir.parts)}.router")
+            url = getattr(meta_mod, "URL", f"/{tool_dir.name}")
+            slug = url.rstrip("/").rsplit("/", 1)[-1].replace("-", "_")
+            if not url.startswith("/") or url.endswith("/") or slug != tool_dir.name:
+                raise ValueError(
+                    f"URL {url!r} harus berakhir dengan slug folder {tool_dir.name!r}"
+                )
             info = {
                 "nama": getattr(meta_mod, "NAMA", tool_dir.name),
-                "url": getattr(meta_mod, "URL", f"/{tool_dir.name}"),
+                "url": url,
                 "group": getattr(meta_mod, "GROUP", "Lainnya"),
                 "parent": getattr(meta_mod, "PARENT", ""),
                 "icon": getattr(meta_mod, "ICON", "📦"),

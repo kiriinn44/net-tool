@@ -136,6 +136,9 @@ from fastapi import FastAPI, Request
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from config import scan_tools
+from tools.DNS.reverse_dns.router import router as reverse_dns_router
+from tools.DNS.dns_leak.router import router as dns_leak_router
+from tools.DNS.subdomain_finder.router import router as subdomain_finder_router
 
 # ============================================================================
 # BAGIAN 2: BIKIN APP + DAFTARIN FOLDER STATIC + TEMPLATES
@@ -176,7 +179,16 @@ templates = Jinja2Templates(directory="templates")
 # ============================================================================
 # Auto-load semua router yang ketemu, yang error di-skip otomatis
 sidebar, routers = scan_tools()
+manual_dns_routers = (
+    reverse_dns_router,
+    dns_leak_router,
+    subdomain_finder_router,
+)
 for r in routers:
+    if r not in manual_dns_routers:
+        app.include_router(r)
+
+for r in manual_dns_routers:
     app.include_router(r)
 
 # ============================================================================
@@ -187,9 +199,8 @@ for r in routers:
 # APA: Nampilin halaman Home (templates/index.html) yang isinya kartu-kartu tool.
 # CARA KERJA:
 #   sidebar, _ = scan_tools()
-#     -> Scan lagi biar sidebar-nya fresh (kalau ada tool baru ditambah
-#        setelah server nyala, biar ke-detect). _ artinya routers-nya
-#        tidak dipakai di sini, cuma sidebar-nya saja yang dipakai.
+#     -> Sidebar hasil scan saat startup dipakai di halaman Home.
+#        Scanner memakai cache yang sama dengan pemuatan router.
 #   semua_tool = [item for g in sidebar for item in g["menus"]]
 #     -> sidebar itu bentuknya: [{"grup": "Tool", "menus": [tool1, tool2]}, ...]
 #        Kode ini nge-flatten jadi 1 list datar: [tool1, tool2, ...]
@@ -204,6 +215,5 @@ for r in routers:
 # ============================================================================
 @app.get("/")
 def index(request: Request):
-    sidebar, _ = scan_tools()
     semua_tool = [item for g in sidebar for item in g["menus"]]
     return templates.TemplateResponse(request, "index.html", {"request": request, "sidebar": sidebar, "tools": semua_tool})

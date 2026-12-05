@@ -1,0 +1,189 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>DNS Leak Test</h1>
+<p>Tes ini mengirim query DNS unik dari browser ke Bash.ws untuk mendeteksi resolver yang digunakan jaringan Anda.</p>
+<p class="dns-tool-status neutral">Bash.ws menerima IP publik dan metadata resolver selama tes. Hasilnya merupakan indikasi; perbedaan ISP tidak selalu berarti kebocoran jika Anda memang memakai DNS pihak ketiga.</p>
+
+<form class="dns-tool-form" id="dns-leak-form">
+  <div class="dns-tool-form-row">
+    <button class="dns-tool-submit" id="dns-leak-start" type="submit">Mulai Tes Kebocoran</button>
+  </div>
+</form>
+<p id="dns-leak-progress-text" role="status" aria-live="polite"></p>
+<div id="dns-leak-progress" class="dns-tool-progress" role="progressbar" aria-label="Kemajuan tes DNS leak" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden>
+  <span></span>
+</div>
+<p id="dns-leak-error" class="dns-tool-status warning" role="alert" hidden></p>
+
+<section id="dns-leak-results" hidden aria-live="polite">
+  <h2 style="margin-top:24px;">Hasil tes</h2>
+  <p id="dns-leak-client"></p>
+  <p id="dns-leak-status" class="dns-tool-status"></p>
+  <div class="dns-tool-results">
+    <table>
+      <thead><tr><th>Resolver terdeteksi</th><th>ISP</th><th>Negara</th></tr></thead>
+      <tbody id="dns-leak-resolvers"></tbody>
+    </table>
+  </div>
+  <p id="dns-leak-provider-note" style="color:#94a3b8; font-size:13px;"></p>
+</section>
+
+<script>
+  (function () {
+    var provider = "https://bash.ws";
+    var button = document.getElementById("dns-leak-start");
+    var progress = document.getElementById("dns-leak-progress");
+    var progressText = document.getElementById("dns-leak-progress-text");
+    var errorBox = document.getElementById("dns-leak-error");
+    var results = document.getElementById("dns-leak-results");
+    var rowContainer = document.getElementById("dns-leak-resolvers");
+    var clientLabel = document.getElementById("dns-leak-client");
+    var resultStatus = document.getElementById("dns-leak-status");
+    var providerNote = document.getElementById("dns-leak-provider-note");
+    var wait = function (ms) {
+      return new Promise(function (resolve) { window.setTimeout(resolve, ms); });
+    };
+
+    async function postProvider(path, data) {
+      var response = await fetch(provider + path, {
+        method: "POST",
+        mode: "cors",
+        credentials: "omit",
+        cache: "no-store",
+        headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
+        body: new URLSearchParams(data).toString()
+      });
+      if (!response.ok) throw new Error("Layanan tes eksternal merespons HTTP " + response.status + ".");
+      var payload = await response.json();
+      if (payload.error) throw new Error(payload.error);
+      return payload;
+    }
+
+    function setProgress(value, message) {
+      progress.hidden = false;
+      progress.setAttribute("aria-valuenow", String(value));
+      progress.firstElementChild.style.width = value + "%";
+      progressText.textContent = message;
+    }
+
+    function probeResolver(runId) {
+      var randomLabel = String(Math.floor(1000000000 + Math.random() * 9000000000));
+      var controller = new AbortController();
+      var timeout = window.setTimeout(function () { controller.abort(); }, 2500);
+      return fetch(
+        "https://" + randomLabel + "." + runId + ".bash.ws/css/z.css",
+        { mode: "no-cors", credentials: "omit", cache: "no-store", signal: controller.signal }
+      ).catch(function () {}).finally(function () { window.clearTimeout(timeout); });
+    }
+
+    function parseRows(html) {
+      var documentResult = new DOMParser().parseFromString(html, "text/html");
+      var rows = Array.prototype.map.call(documentResult.querySelectorAll(".tr.ip-row"), function (row) {
+        var host = row.querySelector('[data-type="ip"]');
+        var country = row.querySelector(".ip-location-main");
+        var details = row.querySelector(".ip-location-rest");
+        var detailsText = details ? details.textContent.trim() : "";
+        var asn = detailsText.match(/\bAS\d+\s+(.+)$/);
+        return {
+          ip: host ? host.getAttribute("data-host") : "",
+          isp: asn ? asn[1].trim() : detailsText,
+          country: country ? country.textContent.trim() : ""
+        };
+      }).filter(function (row) { return row.ip; });
+      return { document: documentResult, rows: rows };
+    }
+
+    function showResults(payload) {
+      var parsed = parseRows(payload.result || "");
+      var rows = parsed.rows;
+      var client = rows.shift();
+      var statusText = parsed.document.querySelector(".conclusion");
+      var info = parsed.document.querySelector(".info");
+      var resolvers = rows;
+      rowContainer.replaceChildren();
+
+      resolvers.forEach(function (resolver) {
+        var row = document.createElement("tr");
+        [resolver.ip, resolver.isp || "Tidak diketahui", resolver.country || "Tidak diketahui"].forEach(function (value) {
+          var cell = document.createElement("td");
+          cell.textContent = value;
+          row.appendChild(cell);
+        });
+        rowContainer.appendChild(row);
+      });
+
+      var conclusion = statusText ? statusText.textContent.trim() : "";
+      var lowerConclusion = conclusion.toLowerCase();
+      var warning = /\bwarning\b|may be leaking|dns leak detected/.test(lowerConclusion);
+      var safe = /no dns leak|not leaking|everything is (ok|fine)|no leak/.test(lowerConclusion);
+      if (!resolvers.length || !client) {
+        resultStatus.textContent = "Status: TIDAK DAPAT DIPASTIKAN";
+        resultStatus.className = "dns-tool-status neutral";
+      } else if (warning || (!safe && resolvers.some(function (item) { return item.isp !== client.isp; }))) {
+        var resolverIsps = Array.from(new Set(resolvers.map(function (item) { return item.isp; }).filter(Boolean)));
+        resultStatus.textContent = "Status: BOCOR — DNS kamu bocor ke " + (resolverIsps.join(", ") || "resolver yang berbeda") + ".";
+        resultStatus.className = "dns-tool-status warning";
+      } else {
+        resultStatus.textContent = "Status: AMAN — DNS kamu aman menurut hasil tes ini.";
+        resultStatus.className = "dns-tool-status safe";
+      }
+
+      clientLabel.textContent = client
+        ? "IP publik terdeteksi: " + client.ip + " — " + (client.isp || "ISP tidak diketahui") + " — " + (client.country || "negara tidak diketahui")
+        : "Informasi IP publik tidak tersedia.";
+      providerNote.textContent = [
+        info ? info.textContent.trim() : "",
+        "Hasil disediakan Bash.ws; perbedaan ISP adalah indikator, bukan bukti pasti kebocoran."
+      ].filter(Boolean).join(" ");
+      results.hidden = false;
+    }
+
+    document.getElementById("dns-leak-form").addEventListener("submit", async function (event) {
+      event.preventDefault();
+      button.disabled = true;
+      errorBox.hidden = true;
+      results.hidden = true;
+      setProgress(3, "Memulai tes melalui Bash.ws...");
+      try {
+        var started = await postProvider("/dnsleak", { ajax: "1", start: "1", url: "/dnsleak" });
+        if (!/^[a-f0-9]{16}$/i.test(started.run_id || "") || started.url !== "/dnsleak/test/" + started.run_id) {
+          throw new Error("Layanan tes eksternal mengembalikan sesi yang tidak valid.");
+        }
+        var launched = await postProvider(started.url, { ajax: "1", exec: "1", url: started.url });
+        if (Number(launched.started) !== 1) throw new Error("Layanan eksternal gagal memulai tes DNS.");
+
+        setProgress(12, "Mengirim 30 query DNS unik dari browser...");
+        var probes = [];
+        for (var index = 0; index < 30; index++) probes.push(probeResolver(started.run_id));
+        await Promise.allSettled(probes);
+        setProgress(76, "Menunggu hasil resolver dari layanan tes...");
+
+        var completed = null;
+        for (var attempt = 0; attempt < 8; attempt++) {
+          await wait(1000);
+          var poll = await postProvider(started.url, {
+            ajax: "1",
+            checkrun: "1",
+            url: started.url
+          });
+          if (Number(poll.done) === 1) {
+            completed = poll;
+            break;
+          }
+        }
+        if (!completed || completed.format !== "html") {
+          throw new Error("Hasil tes belum tersedia. Silakan coba lagi.");
+        }
+        setProgress(100, "Tes selesai.");
+        showResults(completed);
+      } catch (error) {
+        errorBox.textContent = error.message || "Tes DNS leak gagal dijalankan.";
+        errorBox.hidden = false;
+        progressText.textContent = "";
+      } finally {
+        button.disabled = false;
+      }
+    });
+  })();
+</script>
+{% endblock %}

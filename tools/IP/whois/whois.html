@@ -3,29 +3,29 @@
 <h1>🔍 WHOIS Lookup</h1>
 <p>Cek ASN, CIDR, pemilik IP + domain. Tanpa buka web lain. Tinggal tempel IP / domain, pencet Cek.</p>
 
-<form method="POST" action="/ip/whois">
-  <div>
-    <label>IP / Domain</label>
-    <input name="target" value="{{ target or '' }}" placeholder="Contoh: 142.250.72.206 atau youtube.com" required>
-    <p style="color:#94a3b8; font-size:13px; margin:6px 0 0 0;">Otomatis deteksi: kalau lu isi IP, keluar ASN + CIDR. Kalau lu isi domain, keluar registrar + expired.</p>
+<form method="POST">
+  <div class="ip-form-grid">
+    <div class="ip-form-field">
+      <label>IP / Domain</label>
+      <input name="target" value="{{ target or '' }}" placeholder="Contoh: 142.250.72.206 atau youtube.com" required>
+      <p style="color:#cbd5e1; font-size:13px; margin:6px 0 0 0;">Otomatis deteksi: kalau lu isi IP, keluar ASN + CIDR. Kalau lu isi domain, keluar registrar + expired.</p>
+    </div>
   </div>
   <button type="submit">Cek WHOIS</button>
 </form>
 
-{% if error %}<p style="color:#f87171; margin-top:16px;">{{ error }}</p>{% endif %}
+{% if error %}<p style="color:#b91c1c; margin-top:16px;">{{ error }}</p>{% endif %}
 
-{% if hasil.domain %}
-<p>Domain: <b>{{ hasil.domain }}</b></p>
-<p>IP Asli: <b>{{ hasil.ip }}</b></p>
-{% endif %}
 {% if hasil.sumber_ip %}
-<p style="color:#94a3b8; font-size:13px;">{{ hasil.sumber_ip }}</p>
+<p style="color:#cbd5e1; font-size:13px;">{{ hasil.sumber_ip }}</p>
 {% endif %}
 
 {% if hasil and hasil.tipe == 'IP' %}
-<h2 style="margin-top:24px;">Hasil: {{ hasil.ip }}</h2>
-<table>
+<h2 style="margin-top:24px;">Informasi IP Terkait: {{ hasil.ip }}</h2>
+<table class="info-table">
   <tr><td>ASN</td><td><b>{{ hasil.asn }}</b></td></tr>
+  <tr><td>Organisasi</td><td>{{ hasil.organisasi }}</td></tr>
+  <tr><td>Lokasi</td><td>{{ hasil.lokasi }}</td></tr>
   <tr><td>CIDR</td><td><b>{{ hasil.cidr }}</b></td></tr>
   <tr><td>NetRange</td><td>{{ hasil.net_range }}</td></tr>
   <tr><td>Nama Network</td><td>{{ hasil.nama_network }}</td></tr>
@@ -35,23 +35,46 @@
   <tr><td>Status</td><td>{{ hasil.status }}</td></tr>
   <tr><td>Abuse / Laporan</td><td>{{ hasil.abuse }}</td></tr>
 </table>
+{% if hasil.asn_error %}
+<p style="color:#cbd5e1; font-size:13px; margin-top:12px;">{{ hasil.asn_error }}</p>
+{% endif %}
 <h3 style="margin-top:20px;">Buat OpenClash (tinggal copy)</h3>
-<p style="background:#0b1220; padding:12px; border-radius:10px; font-family:monospace; word-break:break-all;">{{ hasil.rule_openclash }}</p>
-<p style="color:#94a3b8; font-size:13px;">Artinya: semua IP di CIDR {{ hasil.cidr }} itu punya {{ hasil.owner }}. Kalau lu mau semua IP itu lewat PROXY, pakai baris di atas. Kalau mau cuma 1 IP doang, ganti CIDR-nya jadi {{ hasil.ip }}/32.</p>
+<p style="background:#0b1220; color:white; padding:12px; border-radius:10px; font-family:monospace; word-break:break-all;">{{ hasil.rule_openclash }}</p>
+<p style="color:#cbd5e1; font-size:13px;">Artinya: semua IP di CIDR {{ hasil.cidr }} itu punya {{ hasil.owner }}. Kalau lu mau semua IP itu lewat PROXY, pakai baris di atas. Kalau mau cuma 1 IP doang, ganti CIDR-nya jadi {{ hasil.ip }}/32.</p>
 {% endif %}
 
 {% if hasil and hasil.tipe == 'Domain' %}
 <h2 style="margin-top:24px;">Hasil: {{ hasil.domain }}</h2>
-<table>
+<table class="info-table">
   <tr><td>Domain</td><td><b>{{ hasil.domain }}</b></td></tr>
   <tr><td>Registrar</td><td>{{ hasil.registrar }}</td></tr>
   <tr><td>Dibuat</td><td>{{ hasil.dibuat }}</td></tr>
   <tr><td>Expired</td><td>{{ hasil.expired }}</td></tr>
   <tr><td>Update Terakhir</td><td>{{ hasil.update_terakhir }}</td></tr>
-  <tr><td>Nameserver</td><td>{{ hasil.nameserver }}</td></tr>
+  <tr><td>Nameserver</td><td>{% for nameserver in hasil.nameserver.split(',') %}<div>{{ nameserver.strip() }}</div>{% endfor %}</td></tr>
   <tr><td>Status</td><td>{{ hasil.status }}</td></tr>
   <tr><td>Abuse / Laporan</td><td>{{ hasil.abuse }}</td></tr>
 </table>
-<p style="color:#94a3b8; font-size:13px; margin-top:12px;">Domain tidak punya ASN / CIDR langsung. ASN / CIDR itu punya IP-nya. Kalau mau tau ASN YouTube, cek IP-nya dulu (nslookup youtube.com), terus cek IP itu di tool ini.</p>
+<h3 style="margin-top:20px;">Buat OpenClash</h3>
+<p style="background:#0b1220; color:white; padding:12px; border-radius:10px; font-family:monospace; word-break:break-all;">{{ hasil.rule_openclash }}</p>
+{% if hasil.ip_info %}
+<h3 style="margin-top:20px;">Informasi IP Terkait</h3>
+<p>IP hasil DNS: <b>{{ hasil.ip }}</b></p>
+<table class="info-table">
+  <tr><td>ASN</td><td>{{ hasil.ip_info.asn }}</td></tr>
+  <tr><td>Organisasi</td><td>{{ hasil.ip_info.organisasi }}</td></tr>
+  <tr><td>Lokasi</td><td>{{ hasil.ip_info.lokasi }}</td></tr>
+  <tr><td>CIDR</td><td>{{ hasil.ip_info.cidr }}</td></tr>
+  <tr><td>NetRange</td><td>{{ hasil.ip_info.net_range }}</td></tr>
+  <tr><td>Nama Network</td><td>{{ hasil.ip_info.nama_network }}</td></tr>
+  <tr><td>Pemilik / Owner</td><td>{{ hasil.ip_info.owner }}</td></tr>
+  <tr><td>Negara / Alamat</td><td>{{ hasil.ip_info.negara }}</td></tr>
+</table>
+{% if hasil.ip_info.asn_error %}
+<p style="color:#cbd5e1; font-size:13px; margin-top:12px;">{{ hasil.ip_info.asn_error }}</p>
+{% endif %}
+{% elif hasil.ip_error %}
+<p style="color:#cbd5e1; font-size:13px; margin-top:12px;">Data registrasi domain berhasil diambil, tetapi data IP terpisah tidak tersedia: {{ hasil.ip_error }}</p>
+{% endif %}
 {% endif %}
 {% endblock %}

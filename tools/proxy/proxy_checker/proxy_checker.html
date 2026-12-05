@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block content %}
+<style>
+  .card form > .ip-form-grid.dns-form-fields { display: flex; align-items: stretch; }
+  .card form > .ip-form-grid.dns-form-fields > .ip-form-field { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+  .dns-form-control { display: block; width: 100%; height: 46px; min-width: 0; box-sizing: border-box; padding: clamp(10px, 1vw, 12px) clamp(12px, 1.2vw, 14px); border: 1px solid #334155; border-radius: 12px; background: var(--input-bg); color: white; outline: none; font-family: inherit; font-size: clamp(0.9rem, 0.85rem + 0.2vw, 1rem); line-height: 1.2; }
+  select.dns-form-control { appearance: none; background-image: linear-gradient(45deg, transparent 50%, white 50%), linear-gradient(135deg, white 50%, transparent 50%); background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50%; background-repeat: no-repeat; background-size: 5px 5px; }
+  .dns-form-control:focus { border-color: #38bdf8; }
+</style>
+
+<h1>Cek Proxy (Proxy Checker)</h1>
+<p>Uji status koneksi, kecepatan latensi, dan IP publik dari server proxy (HTTP, HTTPS, SOCKS4, SOCKS5).</p>
+
+<form method="POST">
+  <div class="ip-form-grid dns-form-fields" style="gap: 12px; margin-bottom: 16px;">
+    <div class="ip-form-field" style="flex: 2;">
+      <label>Alamat Proxy (IP:Port)</label>
+      <input class="dns-form-control" name="proxy_url" value="{{ proxy_url }}" placeholder="123.45.67.89:8080" required>
+    </div>
+    <div class="ip-form-field" style="flex: 1;">
+      <label>Protokol</label>
+      <select class="dns-form-control" name="proto">
+        {% for p in protos %}
+        <option value="{{ p }}" {% if proto == p %}selected{% endif %}>{{ p | upper }}</option>
+        {% endfor %}
+      </select>
+    </div>
+  </div>
+
+  <div class="ip-form-grid dns-form-fields" style="gap: 12px; margin-bottom: 16px;">
+    <div class="ip-form-field">
+      <label>Username (Opsional, SOCKS5 / HTTP)</label>
+      <input class="dns-form-control" name="username" value="{{ username }}" placeholder="username">
+    </div>
+    <div class="ip-form-field">
+      <label>Password (Opsional, SOCKS5 / HTTP)</label>
+      <input class="dns-form-control" type="password" name="password" value="{{ password }}" placeholder="password">
+    </div>
+  </div>
+
+  <button type="submit">Cek Proxy</button>
+</form>
+
+{% if error %}
+<p style="color:#fca5a5; margin-top:16px;">{{ error }}</p>
+{% endif %}
+
+{% if hasil %}
+<h2 style="margin-top:24px;">Hasil Pengecekan Proxy</h2>
+<div style="background: #1e293b; padding: 16px; border-radius: 12px; margin-top: 12px; border: 1px solid #334155;">
+  <p><strong>Status:</strong> 
+    {% if hasil.status == "Aktif" %}
+    <span style="color:#86efac;">{{ hasil.status }}</span>
+    {% else %}
+    <span style="color:#fca5a5;">{{ hasil.status }}</span>
+    {% endif %}
+  </p>
+  <p><strong>Proxy:</strong> {{ hasil.proxy }}</p>
+  <p><strong>IP Terdeteksi:</strong> {{ hasil.detected_ip }}</p>
+  <p><strong>Latensi:</strong> {{ hasil.latency_ms }} ms</p>
+  <p><strong>Detail:</strong> {{ hasil.detail }}</p>
+</div>
+{% endif %}
+{% endblock %}
+

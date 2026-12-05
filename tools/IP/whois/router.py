@@ -12,6 +12,7 @@
 from fastapi import APIRouter, Request, Form
 from fastapi.templating import Jinja2Templates
 from .service_whois import cek_input
+from .meta import URL
 from config import render
 
 # router: Wadah route WHOIS. Nanti didaftarin ke main.py lewat scan_tools di config.py
@@ -21,14 +22,14 @@ router = APIRouter()
 templates = Jinja2Templates(directory=["tools/IP/whois", "templates"])
 
 # Route 1: GET /ip/whois = Buka halaman WHOIS pertama kali, form masih kosong
-@router.get("/ip/whois")
+@router.get(URL)
 def halaman(request: Request):
     # render: Tampilin whois.html + sidebar otomatis + hasil kosong
     # Urutan render HARUS: render(request, templates, "whois.html", {...}) - 4 parameter, jangan kebalik!
     return render(request, templates, "whois.html", {"hasil": None, "target": ""})
 
 # Route 2: POST /ip/whois = Setelah klik tombol Cek WHOIS di form, data form dikirim ke sini
-@router.post("/ip/whois")
+@router.post(URL)
 def cek(request: Request, target: str = Form(...)):
     try:
         # Lempar input ke rumus di service_whois.py, simpan hasilnya
@@ -37,8 +38,9 @@ def cek(request: Request, target: str = Form(...)):
     except Exception as e:
         # Kalau rumus error, misal IP tidak valid / RDAP tidak ketemu, jangan bikin website mati, tampilkan pesan error di HTML
         pesan = str(e)
-        if "404" in pesan or "Not Found" in pesan:
-            pesan = f"'{target}' tidak ketemu di RDAP. Cek lagi ketikannya, atau IP/domain itu memang tidak ada."
-        elif "timed out" in pesan.lower() or "urlopen" in pesan.lower():
-            pesan = "Tidak bisa nyambung ke rdap.org. Cek internet lu, terus coba lagi."
+        if "RDAP domain" not in pesan:
+            if "404" in pesan or "Not Found" in pesan:
+                pesan = f"'{target}' tidak ketemu di RDAP. Cek lagi ketikannya, atau IP itu memang tidak ada."
+            elif "timed out" in pesan.lower() or "urlopen" in pesan.lower():
+                pesan = "Tidak bisa nyambung ke rdap.org. Cek internet lu, terus coba lagi."
         return render(request, templates, "whois.html", {"hasil": None, "target": target, "error": pesan})

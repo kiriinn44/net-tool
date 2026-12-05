@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Subdomain Finder</h1>
+<p>Cek 30 nama subdomain umum menggunakan A record. Gunakan hanya pada domain yang Anda miliki atau berwenang untuk diperiksa.</p>
+
+<form method="POST" class="dns-tool-form" id="subdomain-form">
+  <div class="dns-tool-form-row">
+    <div class="dns-tool-field">
+      <label for="subdomain-target">Domain</label>
+      <input id="subdomain-target" class="dns-tool-control" name="target" value="{{ target }}" placeholder="google.com" required>
+    </div>
+    <button class="dns-tool-submit" type="submit">Cari Subdomain</button>
+  </div>
+  <div id="subdomain-loading" hidden aria-live="polite">
+    <p>Mengecek nama subdomain umum. Pemeriksaan dibatasi waktu per nama.</p>
+    <div class="dns-tool-progress is-indeterminate" role="progressbar" aria-label="Pencarian subdomain sedang berlangsung">
+      <span></span>
+    </div>
+  </div>
+</form>
+
+{% if error %}
+<p class="dns-tool-status warning" role="alert">{{ error }}</p>
+{% endif %}
+
+{% if hasil %}
+<h2 style="margin-top:24px;">Subdomain aktif untuk {{ hasil.domain }}</h2>
+<p>Sudah diperiksa {{ hasil.checked }} dari {{ hasil.total }} nama umum. Ditemukan {{ hasil.found|length }} subdomain aktif.</p>
+{% if hasil.found %}
+<div class="dns-tool-results">
+  <table>
+    <thead><tr><th>Subdomain</th><th>IP</th><th>Status</th></tr></thead>
+    <tbody>
+      {% for item in hasil.found %}
+      <tr>
+        <td>{{ item.subdomain }}</td>
+        <td>{{ item.addresses|join(", ") }}</td>
+        <td>{{ item.status }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<p>Tidak ada nama pada wordlist umum yang mengembalikan A record.</p>
+{% endif %}
+{% endif %}
+
+<script>
+  document.getElementById("subdomain-form").addEventListener("submit", function () {
+    document.getElementById("subdomain-loading").hidden = false;
+    this.querySelector("button[type='submit']").disabled = true;
+  });
+</script>
+{% endblock %}

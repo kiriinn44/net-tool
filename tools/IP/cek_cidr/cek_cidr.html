@@ -1,0 +1,55 @@
+<!-- KTP cek_cidr.html | Tampilan cek IP / CIDR | tools/IP/cek_cidr/cek_cidr.html -->
+<!-- File apa: Halaman cek IP dalam CIDR dan overlap antar CIDR. -->
+<!-- Fungsi: Menerima alamat IP dan daftar CIDR lalu menampilkan hasilnya. -->
+<!-- Route: Dirender oleh GET/POST /ip/cek-cidr dari router.py. -->
+<!-- Konsep: Template ini mengisi block content dari base.html. -->
+<!-- Kalau error: Pesan validasi input tampil di halaman ini. -->
+<!-- Kapan edit: Ubah form atau tabel hasil pemeriksaan CIDR. -->
+<!-- File berhubungan: router.py, service.py, base.html, style.css. -->
+{% extends "base.html" %}
+{% block content %}
+<h1>Cek IP / CIDR Overlap</h1>
+<p>Periksa apakah satu IP masuk ke tiap CIDR, sekaligus cek overlap antar-CIDR.</p>
+
+<form method="POST">
+  <div class="ip-form-grid">
+    <div class="ip-form-field">
+      <label>Alamat IP</label>
+      <input name="ip" value="{{ ip }}" placeholder="Contoh: 192.168.1.10 atau 2001:db8::10" required>
+    </div>
+    <div class="ip-form-field">
+      <label>Daftar CIDR (satu per baris)</label>
+      <textarea name="daftar_cidr" rows="6" placeholder="192.168.1.0/24&#10;192.168.1.128/25&#10;2001:db8::/32" required>{{ daftar_cidr }}</textarea>
+    </div>
+  </div>
+  <button type="submit">Periksa CIDR</button>
+</form>
+
+{% if error %}
+<p style="color:#b91c1c; margin-top:16px;">{{ error }}</p>
+{% endif %}
+
+{% if hasil %}
+<h2 style="margin-top:24px;">Keanggotaan IP {{ hasil.ip }} ({{ hasil.versi }})</h2>
+<table class="result-table">
+    <tr><td>CIDR</td><td>Status</td></tr>
+    {% for item in hasil.keanggotaan %}
+    <tr><td>{{ item.cidr }}</td><td>{{ item.status }}</td></tr>
+    {% endfor %}
+</table>
+
+<h2 style="margin-top:24px;">Overlap antar-CIDR</h2>
+{% if hasil.overlap %}
+<div class="table-wrap">
+  <table>
+    <tr><td>CIDR 1</td><td>CIDR 2</td><td>Status</td></tr>
+    {% for item in hasil.overlap %}
+    <tr><td>{{ item.cidr_1 }}</td><td>{{ item.cidr_2 }}</td><td>{{ item.status }}</td></tr>
+    {% endfor %}
+  </table>
+</div>
+{% else %}
+<p>Masukkan minimal dua CIDR untuk membandingkan overlap.</p>
+{% endif %}
+{% endif %}
+{% endblock %}

@@ -1,0 +1,40 @@
+<!-- KTP cek_ip.html | Tampilan tool Cek IP | tools/IP/cek_ip/cek_ip.html -->
+<!-- File apa: Halaman untuk mengecek kategori dan kelas alamat IP. -->
+<!-- Fungsi: Menampilkan form input dan hasil analisis dari service.py. -->
+<!-- Route: Dirender oleh GET/POST /ip/cek-ip dari router.py. -->
+<!-- Konsep: Template ini mengisi block content dari base.html. -->
+<!-- Kalau error: Pesan input atau proses tampil di halaman ini. -->
+<!-- Kapan edit: Ubah teks form dan susunan hasil Cek IP. -->
+<!-- File berhubungan: router.py, service.py, base.html, style.css. -->
+{% extends "base.html" %}
+{% block content %}
+<h1>Cek IP</h1>
+<p>Cek IP Private/Public dan kelas alamat IPv4. IPv6 tidak memakai kelas A-E.</p>
+
+<form method="POST">
+  <div class="ip-form-grid">
+    <div class="ip-form-field">
+      <label>Alamat IP</label>
+      <input name="ip" value="{{ ip }}" placeholder="Contoh: 8.8.8.8 atau 2001:4860:4860::8888" required>
+    </div>
+  </div>
+  <button type="submit">Cek IP</button>
+</form>
+
+{% if error %}
+<p style="color:#b91c1c; margin-top:16px;">{{ error }}</p>
+{% endif %}
+
+{% if hasil %}
+<table class="result-table">
+    <tr><td>Alamat IP</td><td>{{ hasil.ip }}</td></tr>
+    <tr><td>Versi</td><td>{{ hasil.versi }}</td></tr>
+    <tr><td>Kategori</td><td>{{ hasil.jenis }}</td></tr>
+    <tr><td>Kelas IP</td><td>{{ hasil.kelas }}</td></tr>
+    <tr><td>Global</td><td>{{ hasil.global }}</td></tr>
+    <tr><td>Loopback</td><td>{{ hasil.loopback }}</td></tr>
+    <tr><td>Link-local</td><td>{{ hasil.link_local }}</td></tr>
+    <tr><td>Multicast</td><td>{{ hasil.multicast }}</td></tr>
+</table>
+{% endif %}
+{% endblock %}

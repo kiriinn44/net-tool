@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block content %}
+<style>
+  .card form > .ip-form-grid.dns-form-fields { display: flex; align-items: stretch; }
+  .card form > .ip-form-grid.dns-form-fields > .ip-form-field { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+  .dns-form-control { display: block; width: 100%; height: 46px; min-width: 0; box-sizing: border-box; padding: clamp(10px, 1vw, 12px) clamp(12px, 1.2vw, 14px); border: 1px solid #334155; border-radius: 12px; background: var(--input-bg); color: white; outline: none; font-family: inherit; font-size: clamp(0.9rem, 0.85rem + 0.2vw, 1rem); line-height: 1.2; }
+  select.dns-form-control { appearance: none; background-image: linear-gradient(45deg, transparent 50%, white 50%), linear-gradient(135deg, white 50%, transparent 50%); background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50%; background-repeat: no-repeat; background-size: 5px 5px; }
+  .dns-form-control:focus { border-color: #38bdf8; }
+  @media (max-width: 420px) {
+    .card form > .ip-form-grid.dns-form-fields { flex-direction: column; }
+    .card form > .ip-form-grid.dns-form-fields > .ip-form-field { flex: none; }
+  }
+</style>
+<h1>Cek Propagasi DNS</h1>
+<p>Bandingkan jawaban DNS dari Cloudflare, Google, Quad9, OpenDNS, dan AliDNS (Asia).</p>
+<p>Domain dibersihkan otomatis dari protokol, awalan www, spasi, dan path URL. Hasil terbanyak menjadi pembanding; ini menunjukkan kesamaan resolver publik, bukan verifikasi langsung ke authoritative nameserver.</p>
+
+<form method="POST">
+  <div class="ip-form-grid dns-form-fields">
+    <div class="ip-form-field">
+      <label>Domain</label>
+      <input class="dns-form-control" name="target" value="{{ target }}" placeholder="https://www.example.com" required>
+    </div>
+    <div class="ip-form-field">
+      <label>Jenis record</label>
+      <select class="dns-form-control" name="record_type">
+        {% for jenis in record_types %}
+        <option value="{{ jenis }}" {% if record_type == jenis %}selected{% endif %}>{{ jenis }}</option>
+        {% if jenis == "AAAA" %}
+        <option value="CNAME" {% if record_type == "CNAME" %}selected{% endif %}>CNAME</option>
+        {% endif %}
+        {% endfor %}
+      </select>
+    </div>
+  </div>
+  <button type="submit">Cek Propagasi</button>
+</form>
+
+{% if error %}
+<p style="color:#fca5a5; margin-top:16px;">{{ error }}</p>
+{% endif %}
+
+{% if hasil %}
+<h2 style="margin-top:24px;">{{ hasil.record_type }} record untuk {{ hasil.domain }}</h2>
+<p style="padding:12px; border-radius:10px; font-weight:bold; {% if hasil.warna == 'green' %}background:#14532d; color:#dcfce7;{% elif hasil.warna == 'yellow' %}background:#713f12; color:#fef3c7;{% else %}background:#7f1d1d; color:#fee2e2;{% endif %}">
+  {{ hasil.kesimpulan }}
+</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>Resolver</th>
+        <th>Lokasi</th>
+        <th>Hasil IP / record</th>
+        <th>Status</th>
+        <th>Waktu respon</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for resolver in hasil.resolvers %}
+      <tr>
+        <td>{{ resolver.resolver }}</td>
+        <td>{{ resolver.lokasi }}</td>
+        <td>{{ resolver.hasil }}</td>
+        <td>
+          {% if resolver.status == "Sesuai" %}
+          <span style="color:#86efac;">{{ resolver.status }}</span>
+          {% elif resolver.status == "Berbeda" %}
+          <span style="color:#fcd34d;">{{ resolver.status }}</span>
+          {% elif resolver.status == "Gagal" %}
+          <span style="color:#fca5a5;">{{ resolver.status }}</span>
+          {% else %}
+          {{ resolver.status }}
+          {% endif %}
+          {% if resolver.detail %}<br><small>{{ resolver.detail }}</small>{% endif %}
+        </td>
+        <td>{{ resolver.waktu_respon_ms }} ms</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% endblock %}

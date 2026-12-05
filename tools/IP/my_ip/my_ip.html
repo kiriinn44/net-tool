@@ -1,0 +1,24 @@
+<!-- KTP my_ip.html | Tampilan My Public IP | tools/IP/my_ip/my_ip.html -->
+<!-- File apa: Halaman untuk melihat IP koneksi pengguna. -->
+<!-- Fungsi: Menampilkan alamat IP, versi, klasifikasi, dan sumber deteksi. -->
+<!-- Route: Dirender oleh GET /ip/my-ip dari router.py. -->
+<!-- Konsep: Template ini mengisi block content dari base.html. -->
+<!-- Kalau error: Tampilkan pesan bila alamat tidak berhasil dideteksi. -->
+<!-- Kapan edit: Ubah teks dan susunan informasi My Public IP. -->
+<!-- File berhubungan: router.py, service.py, base.html, style.css. -->
+{% extends "base.html" %}
+{% block content %}
+<h1>My Public IP</h1>
+<p>Alamat IP yang terdeteksi dari koneksi browser ini.</p>
+
+{% if hasil %}
+<table class="result-table">
+    <tr><td>Alamat IP</td><td>{{ hasil.ip }}</td></tr>
+    <tr><td>Versi</td><td>{{ hasil.versi }}</td></tr>
+    <tr><td>Klasifikasi</td><td>{{ hasil.jenis }}</td></tr>
+    <tr><td>Sumber deteksi</td><td>{{ hasil.sumber }}</td></tr>
+</table>
+{% else %}
+<p style="color:#b91c1c;">IP tidak terdeteksi. Periksa header X-Forwarded-For atau remote address server.</p>
+{% endif %}
+{% endblock %}

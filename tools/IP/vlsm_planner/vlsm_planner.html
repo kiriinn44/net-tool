@@ -1,0 +1,102 @@
+<!-- KTP vlsm_planner.html | Tampilan VLSM Planner | tools/IP/vlsm_planner/vlsm_planner.html -->
+<!-- File apa: Halaman untuk menyusun alokasi subnet IPv4 dan IPv6. -->
+<!-- Fungsi: IPv4 memakai kebutuhan host; IPv6 memakai prefix subnet. -->
+<!-- Route: Dirender oleh GET/POST /ip/vlsm-planner dari router.py. -->
+<!-- Konsep: Template ini mengisi block content dari base.html. -->
+<!-- Kalau error: Pesan validasi dan kapasitas tampil di halaman ini. -->
+<!-- Kapan edit: Ubah form atau kolom hasil VLSM. -->
+<!-- File berhubungan: router.py, service.py, base.html, style.css. -->
+{% extends "base.html" %}
+{% block content %}
+<h1>VLSM / Subnet Planner</h1>
+<p>Masukkan satu subnet per baris: IPv4 memakai kebutuhan host, sedangkan IPv6 memakai prefix subnet.</p>
+<p>Contoh IPv4: <code>Marketing, 50</code> &nbsp; Contoh IPv6: <code>LAN, /64</code></p>
+
+<form method="POST">
+  <div class="ip-form-grid">
+    <div class="ip-form-field">
+      <label>Network dasar (CIDR)</label>
+      <input name="network" value="{{ network }}" placeholder="192.168.1.0/24 atau 2001:db8::/48" required>
+    </div>
+    <div class="ip-form-field vlsm-field">
+      <label>Kebutuhan subnet</label>
+      <textarea class="vlsm-textarea" name="kebutuhan" placeholder="Marketing, 50&#10;Finance, 20&#10;Server, 10" required>{{ kebutuhan }}</textarea>
+    </div>
+  </div>
+  <button type="submit">Hitung VLSM</button>
+</form>
+
+{% if error %}
+<p style="color:#b91c1c; margin-top:16px;">{{ error }}</p>
+{% endif %}
+
+{% if hasil and hasil.versi == 6 %}
+<p>Network dasar: <b>{{ hasil.network_dasar }}</b></p>
+<p>Subnet dialokasikan: <b>{{ hasil.jumlah_subnet }}</b> &nbsp; | &nbsp; Alamat dialokasikan: <b>{{ hasil.total_alamat_dialokasikan }}</b></p>
+<div class="table-wrap vlsm-results">
+  <table>
+    <thead>
+      <tr>
+        <th>Nama</th>
+        <th>Prefix</th>
+        <th>Network</th>
+        <th>Rentang alamat</th>
+        <th>Jumlah alamat</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for subnet in hasil.alokasi %}
+      <tr>
+        <td>{{ subnet.nama }}</td>
+        <td class="vlsm-ip">/{{ subnet.prefix }}</td>
+        <td class="vlsm-ip">{{ subnet.network }}/{{ subnet.prefix }}</td>
+        <td class="vlsm-ip">{{ subnet.range_alamat }}</td>
+        <td>{{ subnet.jumlah_alamat }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+<h3>Sisa ruang alamat</h3>
+{% if hasil.sisa_networks %}
+<ul>
+  {% for network in hasil.sisa_networks %}
+  <li><code>{{ network }}</code></li>
+  {% endfor %}
+</ul>
+{% else %}
+<p>Tidak ada sisa ruang alamat.</p>
+{% endif %}
+{% elif hasil %}
+<p>Network dasar: <b>{{ hasil.network_dasar }}</b></p>
+<p>Total kebutuhan host: <b>{{ hasil.total_kebutuhan_host }}</b></p>
+<div class="table-wrap vlsm-results">
+  <table>
+    <thead>
+      <tr>
+        <th>Nama</th>
+        <th>Kebutuhan</th>
+        <th>Network</th>
+        <th>Broadcast</th>
+        <th>Range host</th>
+        <th>Subnet mask</th>
+        <th>Host usable</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for subnet in hasil.alokasi %}
+      <tr>
+        <td>{{ subnet.nama }}</td>
+        <td>{{ subnet.kebutuhan_host }}</td>
+        <td class="vlsm-ip">{{ subnet.network }}/{{ subnet.prefix }}</td>
+        <td class="vlsm-ip">{{ subnet.broadcast }}</td>
+        <td class="vlsm-ip">{{ subnet.range_host }}</td>
+        <td class="vlsm-ip">{{ subnet.subnet_mask }}</td>
+        <td>{{ subnet.jumlah_host_usable }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% endblock %}
