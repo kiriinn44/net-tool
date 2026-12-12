@@ -1,19 +1,56 @@
 import struct
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from fastapi.testclient import TestClient
 
 from main import app
+from tools.DNS.dns_lookup.service_dns import (
+    _ambil_dns_wire,
+    _ambil_dns_wire_http2,
+    _encode_dns_query,
+    _parse_dns_wire_response,
+    ambil_json_dns,
+)
 from tools.DNS.dns_propagation.service_dns_propagation import (
     RESOLVERS,
-    _buat_query_dns,
-    _parse_dns_message,
-    _query_json_resolver,
-    _query_wire_resolver,
     cek_propagasi_dns,
     normalisasi_domain,
 )
+
+
+LOOKUP_RESOLVER = (
+    "tools.DNS.dns_propagation.service_dns_propagation._lookup_resolver"
+)
+
+
+def resolver_result(name, records, success=True, status="NOERROR - query DNS berhasil."):
+    return {
+        "resolver": name,
+        "status": status,
+        "records": records,
+        "success": success,
+    }
+
+
+def dns_record(record_type, data, name="example.com.", ttl=300):
+    return {
+        "name": name,
+        "type": record_type,
+        "ttl": ttl,
+        "data": data,
+    }
+
+
+def wire_response():
+    query = _encode_dns_query("example.com", "A")
+    question = query[12:]
+    answer = (
+        b"\xc0\x0c"
+        + struct.pack("!HHIH", 1, 1, 60, 4)
+        + b"\xc0\x00\x02\x2a"
+    )
+    return struct.pack("!HHHHHH", 0x4E54, 0x8180, 1, 1, 0, 0) + question + answer
 
 
 class DnsPropagationTests(unittest.TestCase):
@@ -26,18 +63,18 @@ class DnsPropagationTests(unittest.TestCase):
             "example.com",
         )
 
-    @patch("tools.DNS.dns_propagation.service._query_resolver")
+    @patch(LOOKUP_RESOLVER)
     def test_compares_all_five_resolvers_and_builds_consensus(self, mock_query):
-        def answer(resolver, domain, record_type):
+        def answer(resolver_name, endpoint, domain, record_type):
             address = (
                 "192.0.2.1"
-                if resolver["name"] != "OpenDNS"
+                if resolver_name != "OpenDNS"
                 else "192.0.2.2"
             )
-            return {
-                "status": "NOERROR",
-                "records": [{"type": "A", "data": address}],
-            }
+            return resolver_result(
+                resolver_name,
+                [dns_record("A", address)],
+            )
 
         mock_query.side_effect = answer
 
@@ -49,20 +86,29 @@ class DnsPropagationTests(unittest.TestCase):
         self.assertEqual(result["warna"], "yellow")
         self.assertEqual(result["kesimpulan"], "Sudah tersebar ke 4 dari 5 resolver")
         self.assertEqual(
+            [item["resolver"] for item in result["resolvers"]],
+            ["Cloudflare", "Google", "Quad9", "OpenDNS", "AdGuard"],
+        )
+        self.assertEqual(
             [item["status"] for item in result["resolvers"]],
             ["Sesuai", "Sesuai", "Sesuai", "Berbeda", "Sesuai"],
         )
         self.assertEqual(mock_query.call_count, 5)
 
-    @patch("tools.DNS.dns_propagation.service._query_resolver")
-    def test_marks_timeout_as_failed_without_stopping_other_resolvers(self, mock_query):
-        def answer(resolver, domain, record_type):
-            if resolver["name"] == "Quad9":
-                raise TimeoutError("timed out")
-            return {
-                "status": "NOERROR",
-                "records": [{"type": "NS", "data": "ns.example.com"}],
-            }
+    @patch(LOOKUP_RESOLVER)
+    def test_marks_failed_resolver_without_stopping_other_resolvers(self, mock_query):
+        def answer(resolver_name, endpoint, domain, record_type):
+            if resolver_name == "Quad9":
+                return resolver_result(
+                    resolver_name,
+                    [],
+                    success=False,
+                    status="Query gagal: timed out",
+                )
+            return resolver_result(
+                resolver_name,
+                [dns_record("NS", "ns.example.com.")],
+            )
 
         mock_query.side_effect = answer
 
@@ -74,51 +120,79 @@ class DnsPropagationTests(unittest.TestCase):
         self.assertEqual(result["tersebar"], 4)
 
     def test_builds_and_parses_binary_doh_answer(self):
-        identifier, query = _buat_query_dns("example.com", "A")
-        question = query[12:]
-        answer = (
-            b"\xc0\x0c"
-            + struct.pack("!HHIH", 1, 1, 60, 4)
-            + b"\xc0\x00\x02\x2a"
+        result = _parse_dns_wire_response(wire_response())
+
+        self.assertEqual(result["Status"], 0)
+        self.assertEqual(
+            result["Answer"],
+            [
+                {
+                    "name": "example.com.",
+                    "type": 1,
+                    "TTL": 60,
+                    "data": "192.0.2.42",
+                }
+            ],
         )
-        response = (
-            struct.pack("!HHHHHH", identifier, 0x8180, 1, 1, 0, 0)
-            + question
-            + answer
+
+    def test_uses_eight_second_timeout_for_json_and_wire_doh(self):
+        json_response = MagicMock()
+        json_response.__enter__.return_value.read.return_value = (
+            b'{"Status": 0, "Answer": []}'
         )
-
-        result = _parse_dns_message(response, identifier)
-
-        self.assertEqual(result["status"], "NOERROR")
-        self.assertEqual(result["records"], [{"type": "A", "data": "192.0.2.42"}])
-
-    @patch("tools.DNS.dns_propagation.service._ambil_dns_message")
-    @patch("tools.DNS.dns_propagation.service.ambil_json_dns")
-    def test_uses_five_second_timeout_for_json_and_wire_doh(
-        self,
-        mock_json,
-        mock_wire,
-    ):
-        mock_json.return_value = {"Status": 0, "Answer": []}
-        mock_wire.return_value = b""
-
-        _query_json_resolver(RESOLVERS[0], "example.com", "A")
-        mock_json.assert_called_once()
-        self.assertEqual(mock_json.call_args.kwargs["timeout"], 5)
-
         with patch(
-            "tools.DNS.dns_propagation.service._parse_dns_message",
-            return_value={"status": "NOERROR", "records": []},
-        ):
-            _query_wire_resolver(RESOLVERS[2], "example.com", "A")
-        self.assertEqual(mock_wire.call_args.args[2], 5)
+            "tools.DNS.dns_lookup.service_dns._urlopen_doh",
+            return_value=json_response,
+        ) as mock_urlopen:
+            result = ambil_json_dns(
+                "https://cloudflare-dns.com/dns-query?name=example.com&type=A",
+                resolver_name="Cloudflare DNS-over-HTTPS",
+            )
 
-    @patch("tools.DNS.dns_propagation.service._query_resolver")
+        self.assertEqual(result, {"Status": 0, "Answer": []})
+        self.assertEqual(mock_urlopen.call_args.args[2], 8)
+
+        wire = wire_response()
+        wire_http_response = MagicMock()
+        wire_http_response.__enter__.return_value.read.return_value = wire
+        with patch(
+            "tools.DNS.dns_lookup.service_dns._urlopen_doh",
+            return_value=wire_http_response,
+        ) as mock_urlopen:
+            result = _ambil_dns_wire(
+                RESOLVERS[3]["endpoint"],
+                "example.com",
+                "A",
+                RESOLVERS[3]["name"],
+            )
+
+        self.assertEqual(result["Answer"][0]["data"], "192.0.2.42")
+        self.assertEqual(mock_urlopen.call_args.args[2], 8)
+
+        http2_client = MagicMock()
+        http2_client.__enter__.return_value.get.return_value.content = wire
+        with patch(
+            "tools.DNS.dns_lookup.service_dns.httpx.Client",
+            return_value=http2_client,
+        ) as mock_client:
+            result = _ambil_dns_wire_http2(
+                RESOLVERS[2]["endpoint"],
+                "example.com",
+                "A",
+            )
+
+        self.assertEqual(result["Answer"][0]["data"], "192.0.2.42")
+        mock_client.assert_called_once_with(http2=True, timeout=8)
+
+    @patch(LOOKUP_RESOLVER)
     def test_route_renders_dns_results_and_category_sibling(self, mock_query):
-        mock_query.return_value = {
-            "status": "NOERROR",
-            "records": [{"type": "A", "data": "192.0.2.10"}],
-        }
+        def answer(resolver_name, endpoint, domain, record_type):
+            return resolver_result(
+                resolver_name,
+                [dns_record("A", "192.0.2.10")],
+            )
+
+        mock_query.side_effect = answer
 
         response = self.client.post(
             "/dns/dns-propagation",
@@ -131,9 +205,9 @@ class DnsPropagationTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn("Sudah tersebar ke 5 dari 5 resolver", response.text)
         self.assertIn("Cloudflare", response.text)
-        self.assertIn("AliDNS", response.text)
-        self.assertIn('<p class="parent-title">DNS</p>', response.text)
-        self.assertIn('<p class="parent-title">IP</p>', response.text)
+        self.assertIn("AdGuard", response.text)
+        self.assertIn('data-group="Tool:DNS"', response.text)
+        self.assertIn('data-group="Tool:IP"', response.text)
 
 
 if __name__ == "__main__":
