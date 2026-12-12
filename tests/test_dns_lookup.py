@@ -1,5 +1,4 @@
 import unittest
-import urllib.error
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
@@ -8,23 +7,40 @@ from main import app
 from tools.DNS.dns_lookup.service_dns import lookup_dns
 
 
+LOOKUP_RESOLVER = "tools.DNS.dns_lookup.service_dns._lookup_resolver"
+
+
+def resolver_result(name, records, success=True, status="NOERROR - query DNS berhasil."):
+    return {
+        "resolver": name,
+        "status": status,
+        "records": records,
+        "success": success,
+    }
+
+
+def dns_record(record_type, data, name="example.com.", ttl=300):
+    return {
+        "name": name,
+        "type": record_type,
+        "ttl": ttl,
+        "data": data,
+    }
+
+
 class DnsLookupTests(unittest.TestCase):
     def setUp(self):
         self.client = TestClient(app)
 
-    @patch("tools.DNS.dns_lookup.service._ambil_json_dns")
+    @patch(LOOKUP_RESOLVER)
     def test_domain_lookup_returns_matching_dns_data(self, mock_lookup):
-        mock_lookup.return_value = {
-            "Status": 0,
-            "Answer": [
-                {
-                    "name": "example.com.",
-                    "type": 1,
-                    "TTL": 300,
-                    "data": "192.0.2.10",
-                }
-            ],
-        }
+        def answer(resolver_name, endpoint, query_name, query_type):
+            return resolver_result(
+                resolver_name,
+                [dns_record("A", "192.0.2.10", name=f"{query_name}.")],
+            )
+
+        mock_lookup.side_effect = answer
 
         result = lookup_dns("Example.COM.", "a")
 
@@ -32,75 +48,119 @@ class DnsLookupTests(unittest.TestCase):
         self.assertEqual(result["record_type"], "A")
         self.assertEqual(result["records"][0]["data"], "192.0.2.10")
         self.assertIn("IPv4", result["explanation"])
-        mock_lookup.assert_called_once()
+        self.assertEqual(result["resolver"], "Cloudflare DNS-over-HTTPS")
+        self.assertEqual(result["global"]["propagated"], 5)
+        self.assertEqual(result["global"]["percentage"], 100)
+        self.assertEqual(mock_lookup.call_count, 5)
 
-    @patch("tools.DNS.dns_lookup.service._ambil_json_dns")
+    @patch(LOOKUP_RESOLVER)
     def test_ip_input_automatically_uses_reverse_ptr_query(self, mock_lookup):
-        mock_lookup.return_value = {
-            "Status": 0,
-            "Answer": [
-                {
-                    "name": "8.8.8.8.in-addr.arpa.",
-                    "type": 12,
-                    "TTL": 60,
-                    "data": "dns.google.",
-                }
-            ],
-        }
+        def answer(resolver_name, endpoint, query_name, query_type):
+            self.assertEqual(query_name, "8.8.8.8.in-addr.arpa")
+            self.assertEqual(query_type, "PTR")
+            return resolver_result(
+                resolver_name,
+                [
+                    dns_record(
+                        "PTR",
+                        "dns.google.",
+                        name="8.8.8.8.in-addr.arpa.",
+                        ttl=60,
+                    )
+                ],
+            )
+
+        mock_lookup.side_effect = answer
 
         result = lookup_dns("8.8.8.8", "A")
 
         self.assertEqual(result["query_name"], "8.8.8.8.in-addr.arpa")
         self.assertEqual(result["record_type"], "PTR")
         self.assertEqual(result["records"][0]["type"], "PTR")
+        self.assertEqual(mock_lookup.call_count, 5)
 
-    @patch("tools.DNS.dns_lookup.service._ambil_json_dns")
+    @patch(LOOKUP_RESOLVER)
     def test_reports_nxdomain_without_treating_it_as_transport_error(self, mock_lookup):
-        mock_lookup.return_value = {"Status": 3, "Answer": []}
+        def answer(resolver_name, endpoint, query_name, query_type):
+            return resolver_result(
+                resolver_name,
+                [],
+                success=False,
+                status="NXDOMAIN - nama domain tidak ditemukan.",
+            )
+
+        mock_lookup.side_effect = answer
 
         result = lookup_dns("missing.example", "AAAA")
 
         self.assertIn("NXDOMAIN", result["status"])
         self.assertEqual(result["records"], [])
+        self.assertEqual(result["global"]["propagated"], 0)
+        self.assertEqual(mock_lookup.call_count, 5)
 
-    @patch("tools.DNS.dns_lookup.service._ambil_json_dns")
-    def test_falls_back_to_google_when_cloudflare_is_unavailable(self, mock_lookup):
-        mock_lookup.side_effect = [
-            urllib.error.URLError("resolver unavailable"),
-            {"Status": 0, "Answer": []},
-        ]
+    @patch(LOOKUP_RESOLVER)
+    def test_uses_first_successful_resolver_when_cloudflare_is_unavailable(
+        self,
+        mock_lookup,
+    ):
+        def answer(resolver_name, endpoint, query_name, query_type):
+            if resolver_name == "Cloudflare DNS-over-HTTPS":
+                return resolver_result(
+                    resolver_name,
+                    [],
+                    success=False,
+                    status="Query gagal: resolver unavailable",
+                )
+            return resolver_result(
+                resolver_name,
+                [dns_record("A", "192.0.2.10")],
+            )
+
+        mock_lookup.side_effect = answer
 
         result = lookup_dns("example.com", "A")
 
         self.assertEqual(result["resolver"], "Google DNS-over-HTTPS")
-        self.assertEqual(mock_lookup.call_count, 2)
+        self.assertEqual(result["global"]["propagated"], 4)
+        self.assertEqual(mock_lookup.call_count, 5)
 
-    @patch("tools.DNS.dns_lookup.service._ambil_json_dns")
+    @patch(LOOKUP_RESOLVER)
     def test_reports_error_when_all_resolvers_are_unavailable(self, mock_lookup):
-        mock_lookup.side_effect = urllib.error.URLError("network unavailable")
+        def answer(resolver_name, endpoint, query_name, query_type):
+            return resolver_result(
+                resolver_name,
+                [],
+                success=False,
+                status="Query gagal: network unavailable",
+            )
 
-        with self.assertRaisesRegex(ValueError, "semua resolver"):
-            lookup_dns("example.com", "A")
+        mock_lookup.side_effect = answer
 
-        self.assertEqual(mock_lookup.call_count, 2)
+        result = lookup_dns("example.com", "A")
+
+        self.assertEqual(result["resolver"], "Cloudflare DNS-over-HTTPS")
+        self.assertIn("network unavailable", result["status"])
+        self.assertEqual(result["records"], [])
+        self.assertEqual(result["global"]["propagated"], 0)
+        self.assertEqual(result["global"]["percentage"], 0)
+        self.assertEqual(mock_lookup.call_count, 5)
 
     def test_rejects_invalid_record_type(self):
         with self.assertRaisesRegex(ValueError, "tidak didukung"):
             lookup_dns("example.com", "ANY")
 
-    @patch("tools.DNS.dns_lookup.service._ambil_json_dns")
-    def test_route_is_listed_in_dns_sidebar_and_renders_learning_content(self, mock_lookup):
-        mock_lookup.return_value = {
-            "Status": 0,
-            "Answer": [
-                {
-                    "name": "example.com.",
-                    "type": 1,
-                    "TTL": 300,
-                    "data": "192.0.2.10",
-                }
-            ],
-        }
+    @patch(LOOKUP_RESOLVER)
+    def test_route_is_listed_in_dns_sidebar_and_renders_learning_content(
+        self,
+        mock_lookup,
+    ):
+        def answer(resolver_name, endpoint, query_name, query_type):
+            return resolver_result(
+                resolver_name,
+                [dns_record("A", "192.0.2.10")],
+            )
+
+        mock_lookup.side_effect = answer
 
         response = self.client.post(
             "/dns/dns-lookup",
@@ -113,8 +173,8 @@ class DnsLookupTests(unittest.TestCase):
         self.assertIn("Belajar jenis DNS record", response.text)
         self.assertIn("DNS Lookup", home.text)
         self.assertIn("DNS Lookup", response.text)
-        self.assertIn('<p class="parent-title">DNS</p>', response.text)
-        self.assertIn('<p class="parent-title">IP</p>', response.text)
+        self.assertIn('data-group="Tool:DNS"', response.text)
+        self.assertIn('data-group="Tool:IP"', response.text)
         self.assertIn("dns-lookup-results", response.text)
         self.assertIn("dns-ip", response.text)
         self.assertIn("dns-record-types", response.text)
