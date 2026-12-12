@@ -88,6 +88,30 @@ class NewDnsToolsTests(unittest.TestCase):
 
         self.assertIn("Bash.ws", response.text)
         self.assertIn("IP publik dan metadata resolver", response.text)
+        self.assertIn('fetch("/dns/dns-leak/id"', response.text)
+        self.assertIn('"/dnsleak/test/" + runId + "?json"', response.text)
+        self.assertNotIn("checkrun", response.text)
+
+    @patch("tools.DNS.dns_leak.router.ambil_run_id", return_value="0123456789abcdef")
+    def test_dns_leak_id_endpoint_returns_run_id(self, mock_ambil):
+        response = self.client.post("/dns/dns-leak/id")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"run_id": "0123456789abcdef"})
+        mock_ambil.assert_called_once_with()
+
+    @patch(
+        "tools.DNS.dns_leak.router.ambil_run_id",
+        side_effect=ValueError("Gagal mengambil sesi tes dari Bash.ws."),
+    )
+    def test_dns_leak_id_endpoint_reports_provider_failure(self, mock_ambil):
+        response = self.client.post("/dns/dns-leak/id")
+
+        self.assertEqual(response.status_code, 502)
+        self.assertEqual(
+            response.json(),
+            {"detail": "Gagal mengambil sesi tes dari Bash.ws."},
+        )
 
 
 if __name__ == "__main__":
