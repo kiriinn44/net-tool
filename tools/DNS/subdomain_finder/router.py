@@ -20,7 +20,7 @@ def halaman(request: Request):
 
 
 @router.post(URL)
-def cari(request: Request, target: str = Form(...)):
+def cari(request: Request, target: str = Form(..., max_length=253)):
     try:
         hasil = find_subdomains(target)
         error = None

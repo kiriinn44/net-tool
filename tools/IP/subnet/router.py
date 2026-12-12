@@ -29,7 +29,7 @@ def halaman(request: Request):
 # Route 2: POST /subnet = Setelah klik tombol Hitung di form, data form dikirim ke sini
 # cidr: Ambil input dari form yang name="cidr", wajib diisi, kalau kosong error
 @router.post(URL)
-def hitung(request: Request, cidr: str = Form(...)):
+def hitung(request: Request, cidr: str = Form(..., max_length=64)):
     try:
         # Lempar input ke rumus di service.py, simpan hasilnya
         hasil = hitung_subnet(cidr)

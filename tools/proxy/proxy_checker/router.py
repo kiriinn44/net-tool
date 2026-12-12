@@ -29,10 +29,10 @@ def halaman(request: Request):
 @router.post(URL)
 def cek(
     request: Request,
-    proxy_url: str = Form(...),
-    proto: str = Form("http"),
-    username: str = Form(""),
-    password: str = Form(""),
+    proxy_url: str = Form(..., max_length=512),
+    proto: str = Form("http", max_length=16),
+    username: str = Form("", max_length=128),
+    password: str = Form("", max_length=256),
 ):
     try:
         hasil = cek_proxy(proxy_url, proto=proto, username=username, password=password)

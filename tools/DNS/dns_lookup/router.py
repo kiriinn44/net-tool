@@ -30,8 +30,8 @@ def halaman(request: Request):
 @router.post(URL)
 def lookup(
     request: Request,
-    target: str = Form(...),
-    record_type: str = Form("A"),
+    target: str = Form(..., max_length=253),
+    record_type: str = Form("A", max_length=16),
 ):
     try:
         hasil_global = lookup_dns_global(target, record_type)

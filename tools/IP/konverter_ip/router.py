@@ -12,7 +12,7 @@ def halaman(request: Request):
     return render(request, templates, "konverter_ip.html", {"hasil": None})
 
 @router.post(URL)
-def hitung(request: Request, ip: str = Form(...)):
+def hitung(request: Request, ip: str = Form(..., max_length=64)):
     try:
         hasil = konversi(ip)
     except Exception as e:

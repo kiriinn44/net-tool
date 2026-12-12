@@ -30,8 +30,8 @@ def halaman(request: Request):
 @router.post(URL)
 def cek(
     request: Request,
-    ip: str = Form(...),
-    daftar_cidr: str = Form(...),
+    ip: str = Form(..., max_length=64),
+    daftar_cidr: str = Form(..., max_length=4096),
 ):
     try:
         hasil = cek_ip_dan_overlap(ip, daftar_cidr)

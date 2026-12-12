@@ -23,7 +23,7 @@ def halaman(request: Request):
 
 
 @router.post(URL)
-def cek(request: Request, ip: str = Form(...)):
+def cek(request: Request, ip: str = Form(..., max_length=64)):
     try:
         hasil = analisis_ip(ip)
         return render(request, templates, "cek_ip.html", {"hasil": hasil, "ip": ip})
