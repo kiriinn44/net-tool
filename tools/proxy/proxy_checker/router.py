@@ -49,7 +49,8 @@ def cek(
             "proxy_url": proxy_url,
             "proto": proto,
             "username": username,
-            "password": password,
+            # Jangan kirim password kembali ke HTML response.
+            "password": "",
             "protos": PROTO_OPTIONS,
             "hasil": hasil,
             "error": error,
