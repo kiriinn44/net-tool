@@ -136,9 +136,6 @@ from fastapi import FastAPI, Request
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from config import scan_tools
-from tools.DNS.reverse_dns.router import router as reverse_dns_router
-from tools.DNS.dns_leak.router import router as dns_leak_router
-from tools.DNS.subdomain_finder.router import router as subdomain_finder_router
 
 # ============================================================================
 # BAGIAN 2: BIKIN APP + DAFTARIN FOLDER STATIC + TEMPLATES
@@ -177,18 +174,10 @@ templates = Jinja2Templates(directory="templates")
 # KALAU ERROR: Kalau 1 tool error, scan_tools() sudah skip tool itu,
 #   jadi app tetap nyala, tool lain tetap jalan.
 # ============================================================================
-# Auto-load semua router yang ketemu, yang error di-skip otomatis
+# Auto-load semua router yang ketemu, yang error di-skip otomatis.
+# Semua tool, termasuk DNS, cukup didaftarkan lewat scan_tools().
 sidebar, routers = scan_tools()
-manual_dns_routers = (
-    reverse_dns_router,
-    dns_leak_router,
-    subdomain_finder_router,
-)
 for r in routers:
-    if r not in manual_dns_routers:
-        app.include_router(r)
-
-for r in manual_dns_routers:
     app.include_router(r)
 
 # ============================================================================
