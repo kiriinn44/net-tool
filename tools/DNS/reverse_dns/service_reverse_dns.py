@@ -1,7 +1,6 @@
 import ipaddress
 
-import dns.exception
-import dns.resolver
+from tools.DNS.dns_lookup.service_dns import lookup_via_direct_doh
 
 
 def reverse_lookup(target):
@@ -10,20 +9,24 @@ def reverse_lookup(target):
     except ValueError as error:
         raise ValueError("Masukkan alamat IPv4 atau IPv6 yang valid.") from error
 
-    resolver = dns.resolver.Resolver()
-    resolver.timeout = 1.5
-    resolver.lifetime = 3
+    result = lookup_via_direct_doh(address.reverse_pointer, "PTR")
+    if result["status"].startswith("Query gagal:"):
+        raise ValueError(
+            "Resolver DNS tidak dapat menyelesaikan pencarian PTR: "
+            + result["status"][len("Query gagal: "):]
+        )
 
-    try:
-        answer = resolver.resolve(address.reverse_pointer, "PTR", lifetime=3)
-    except (dns.resolver.NXDOMAIN, dns.resolver.NoAnswer):
+    hostnames = [
+        str(record["data"]).rstrip(".")
+        for record in result["records"]
+        if record.get("type") == "PTR" and record.get("data")
+    ]
+    if not hostnames:
         return {
             "ip": str(address),
             "hostname": None,
             "status": "Tidak Ditemukan",
         }
-
-    hostnames = [record.to_text().rstrip(".") for record in answer]
     return {
         "ip": str(address),
         "hostname": ", ".join(hostnames),

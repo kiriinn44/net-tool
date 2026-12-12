@@ -1,3 +1,4 @@
+import base64
 import httpx
 import ipaddress
 import json
@@ -32,29 +33,28 @@ def _allow_private_proxy() -> bool:
     }
 
 
-def _validate_proxy_host(host: str, port: int) -> None:
+def _validate_proxy_host(host: str, port: int) -> tuple[str, ...]:
     """Blokir proxy non-global agar server publik tidak dipakai menjangkau LAN.
 
     Mode lokal dapat mengizinkan proxy private secara eksplisit lewat
     NET_TOOL_ALLOW_PRIVATE_PROXY=1.
     """
-    if _allow_private_proxy():
-        return
-
     try:
         alamat = ipaddress.ip_address(host)
     except ValueError:
         alamat = None
 
     if alamat is not None:
-        if not alamat.is_global:
+        if not alamat.is_global and not _allow_private_proxy():
             raise ValueError(
                 "Proxy dengan alamat private, loopback, link-local, atau "
                 "reserved diblokir demi keamanan."
             )
-        return
+        return (str(alamat),)
 
-    if host.lower() == "localhost" or host.lower().endswith(".localhost"):
+    if (
+        host.lower() == "localhost" or host.lower().endswith(".localhost")
+    ) and not _allow_private_proxy():
         raise ValueError("Proxy localhost diblokir demi keamanan.")
 
     try:
@@ -66,17 +66,26 @@ def _validate_proxy_host(host: str, port: int) -> None:
     except (UnicodeError, socket.gaierror) as error:
         raise ValueError("Hostname proxy tidak bisa di-resolve.") from error
 
-    alamat_hasil = {
-        ipaddress.ip_address(item[4][0].split("%", 1)[0]) for item in hasil_dns
-    }
-    if not alamat_hasil or any(not alamat.is_global for alamat in alamat_hasil):
+    alamat_hasil = []
+    for item in hasil_dns:
+        alamat = ipaddress.ip_address(item[4][0].split("%", 1)[0])
+        if alamat not in alamat_hasil:
+            alamat_hasil.append(alamat)
+    if not alamat_hasil or (
+        not _allow_private_proxy()
+        and any(not alamat.is_global for alamat in alamat_hasil)
+    ):
         raise ValueError(
             "Hostname proxy mengarah ke alamat private, loopback, link-local, "
             "atau reserved sehingga diblokir demi keamanan."
         )
+    # IP hasil resolusi inilah yang dipakai untuk koneksi. Hostname tidak
+    # di-resolve ulang oleh HTTP client, sehingga DNS rebinding/TOCTOU
+    # tidak bisa mengganti tujuan ke alamat private setelah validasi.
+    return tuple(str(alamat) for alamat in alamat_hasil)
 
 
-def _parse_proxy_address(proxy_url: str, proto: str) -> tuple[str, int]:
+def _parse_proxy_address(proxy_url: str, proto: str) -> tuple[str, int, tuple[str, ...]]:
     alamat = proxy_url.strip()
     alamat = re.sub(r"^[a-zA-Z][a-zA-Z0-9+.-]*://", "", alamat)
 
@@ -111,8 +120,8 @@ def _parse_proxy_address(proxy_url: str, proto: str) -> tuple[str, int]:
     ):
         raise ValueError("Format hostname proxy tidak valid.")
 
-    _validate_proxy_host(host, port)
-    return host, port
+    validated_ips = _validate_proxy_host(host, port)
+    return host, port, validated_ips
 
 
 def _host_for_url(host: str) -> str:
@@ -177,7 +186,95 @@ def _recv_limited(sock) -> bytes:
             raise ValueError("Response dari proxy terlalu besar.")
 
 
-def _fetch_via_http_proxy(target_url: str, proxy_url: str) -> tuple[int, str]:
+def _read_http_headers(sock) -> tuple[int, bytes, bytes]:
+    data = bytearray()
+    while b"\r\n\r\n" not in data:
+        chunk = sock.recv(4096)
+        if not chunk:
+            break
+        data.extend(chunk)
+        if len(data) > MAX_RESPONSE_BYTES:
+            raise ValueError("Response dari proxy terlalu besar.")
+    headers, _, rest = bytes(data).partition(b"\r\n\r\n")
+    status_line = headers.splitlines()[0].decode("utf-8", "ignore") if headers else ""
+    parts = status_line.split()
+    status_code = int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else 500
+    return status_code, headers, rest
+
+
+def _fetch_via_http_proxy(
+    target_url: str,
+    proto: str,
+    connect_host: str,
+    port: int,
+    username: str,
+    password: str,
+    proxy_hostname: str,
+) -> tuple[int, str]:
+    """CONNECT lewat IP proxy tervalidasi; hostname tidak di-resolve ulang."""
+    parsed_target = urllib.parse.urlparse(target_url)
+    target_host = parsed_target.hostname
+    target_port = parsed_target.port or (443 if parsed_target.scheme == "https" else 80)
+    path = parsed_target.path or "/"
+    if parsed_target.query:
+        path += "?" + parsed_target.query
+
+    raw_sock = socket.create_connection((connect_host, port), timeout=10)
+    sock = raw_sock
+    try:
+        sock.settimeout(10)
+        if proto == "https":
+            context = ssl.create_default_context()
+            sock = context.wrap_socket(sock, server_hostname=proxy_hostname)
+            sock.settimeout(10)
+
+        authority = f"{_host_for_url(target_host)}:{target_port}"
+        headers = [
+            f"CONNECT {authority} HTTP/1.1",
+            f"Host: {authority}",
+            "Proxy-Connection: close",
+            "User-Agent: python-net-tool",
+        ]
+        if username:
+            token = base64.b64encode(
+                f"{username}:{password}".encode("utf-8")
+            ).decode("ascii")
+            headers.append(f"Proxy-Authorization: Basic {token}")
+        sock.sendall(("\r\n".join(headers) + "\r\n\r\n").encode("utf-8"))
+
+        status_code, _, rest = _read_http_headers(sock)
+        if status_code != 200:
+            return status_code, rest.decode("utf-8", "ignore")
+
+        if parsed_target.scheme == "https":
+            context = ssl.create_default_context()
+            sock = context.wrap_socket(sock, server_hostname=target_host)
+            sock.settimeout(10)
+
+        request = (
+            f"GET {path} HTTP/1.1\r\n"
+            f"Host: {target_host}\r\n"
+            "Connection: close\r\n"
+            "User-Agent: python-net-tool\r\n\r\n"
+        )
+        sock.sendall(request.encode("utf-8"))
+        response_data = _recv_limited(sock)
+    finally:
+        try:
+            sock.close()
+        except Exception:
+            pass
+
+    headers_part, _, raw_body = response_data.partition(b"\r\n\r\n")
+    if b"transfer-encoding: chunked" in headers_part.lower():
+        raw_body = _decode_chunked(raw_body)
+    status_line = headers_part.splitlines()[0].decode("utf-8", "ignore") if headers_part else ""
+    parts = status_line.split()
+    status_code = int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else 500
+    return status_code, raw_body.decode("utf-8", "ignore")
+
+
+def _fetch_via_socks5_proxy(target_url: str, proxy_url: str) -> tuple[int, str]:
     with httpx.stream(
         "GET",
         target_url,
@@ -207,6 +304,86 @@ def _detected_ip(body_text: str) -> str:
     return detected_ip if detected_ip and detected_ip != "-" else "Tidak bisa membaca IP"
 
 
+def _cek_proxy_once(
+    proto,
+    proxy_hostname,
+    connect_host,
+    port,
+    username,
+    password,
+    effective_target,
+):
+    if proto == "socks4":
+        p_proxy = PySocksSyncProxy(
+            proxy_type=ProxyType.SOCKS4, host=connect_host, port=port
+        )
+        parsed_target = urllib.parse.urlparse(effective_target)
+        target_host = parsed_target.hostname
+        target_port = parsed_target.port or (
+            443 if parsed_target.scheme == "https" else 80
+        )
+        path = parsed_target.path or "/"
+        if parsed_target.query:
+            path += "?" + parsed_target.query
+
+        raw_sock = p_proxy.connect(
+            dest_host=target_host, dest_port=target_port, timeout=10
+        )
+        raw_sock.settimeout(10)
+        sock = None
+        try:
+            if parsed_target.scheme == "https":
+                context = ssl.create_default_context()
+                sock = context.wrap_socket(raw_sock, server_hostname=target_host)
+            else:
+                sock = raw_sock
+            sock.settimeout(10)
+            request_line = (
+                f"GET {path} HTTP/1.1\r\n"
+                f"Host: {target_host}\r\n"
+                "Connection: close\r\n"
+                "User-Agent: python-net-tool\r\n\r\n"
+            )
+            sock.sendall(request_line.encode("utf-8"))
+            response_data = _recv_limited(sock)
+        finally:
+            try:
+                if sock:
+                    sock.close()
+                elif raw_sock:
+                    raw_sock.close()
+            except Exception:
+                pass
+
+        headers_part, _, raw_body = response_data.partition(b"\r\n\r\n")
+        if b"transfer-encoding: chunked" in headers_part.lower():
+            raw_body = _decode_chunked(raw_body)
+        status_line = (
+            headers_part.splitlines()[0].decode("utf-8", "ignore")
+            if headers_part
+            else ""
+        )
+        parts = status_line.split()
+        status_code = int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else 500
+        return status_code, raw_body.decode("utf-8", "ignore")
+
+    if proto == "socks5":
+        proxy_string = _proxy_url_with_credentials(
+            proto, connect_host, port, username, password
+        )
+        return _fetch_via_socks5_proxy(effective_target, proxy_string)
+
+    return _fetch_via_http_proxy(
+        effective_target,
+        proto,
+        connect_host,
+        port,
+        username,
+        password,
+        proxy_hostname,
+    )
+
+
 def cek_proxy(
     proxy_url: str,
     proto: str = "http",
@@ -226,111 +403,44 @@ def cek_proxy(
     if proto == "socks4" and (username or password):
         raise ValueError("SOCKS4 di tool ini tidak mendukung username/password.")
 
-    p_host, p_port = _parse_proxy_address(proxy_url, proto)
+    p_host, p_port, validated_ips = _parse_proxy_address(proxy_url, proto)
     display_proxy = _display_proxy(proto, p_host, p_port)
 
     effective_target = target_url
-    if _is_ip_address(p_host) and target_url == "https://httpbin.org/ip":
+    if target_url == "https://httpbin.org/ip":
+        # Target IP literal menghindari resolusi hostname target lokal.
         effective_target = "https://1.1.1.1/cdn-cgi/trace"
 
     start = time.perf_counter()
-    try:
-        if proto == "socks4":
-            p_proxy = PySocksSyncProxy(
-                proxy_type=ProxyType.SOCKS4, host=p_host, port=p_port
+    last_error = None
+    for connect_host in validated_ips:
+        try:
+            status_code, body_text = _cek_proxy_once(
+                proto,
+                p_host,
+                connect_host,
+                p_port,
+                username,
+                password,
+                effective_target,
             )
-            parsed_target = urllib.parse.urlparse(effective_target)
-            target_host = parsed_target.hostname
-            target_port = parsed_target.port or (
-                443 if parsed_target.scheme == "https" else 80
-            )
-            path = parsed_target.path or "/"
-            if parsed_target.query:
-                path += "?" + parsed_target.query
+        except Exception as error:
+            last_error = error
+            continue
 
-            raw_sock = p_proxy.connect(
-                dest_host=target_host, dest_port=target_port, timeout=10
-            )
-            raw_sock.settimeout(10)
-
-            sock = None
-            try:
-                if parsed_target.scheme == "https":
-                    # Verifikasi sertifikat dan hostname tetap aktif.
-                    context = ssl.create_default_context()
-                    sock = context.wrap_socket(
-                        raw_sock, server_hostname=target_host
-                    )
-                else:
-                    sock = raw_sock
-
-                sock.settimeout(10)
-                request_line = (
-                    f"GET {path} HTTP/1.1\r\n"
-                    f"Host: {target_host}\r\n"
-                    "Connection: close\r\n"
-                    "User-Agent: python-net-tool\r\n\r\n"
-                )
-                sock.sendall(request_line.encode("utf-8"))
-                response_data = _recv_limited(sock)
-            finally:
-                try:
-                    if sock:
-                        sock.close()
-                    elif raw_sock:
-                        raw_sock.close()
-                except Exception:
-                    pass
-
-            elapsed = round((time.perf_counter() - start) * 1000, 1)
-            parts = response_data.split(b"\r\n\r\n", 1)
-            headers_part = parts[0].decode("utf-8", errors="ignore")
-            raw_body = parts[1] if len(parts) > 1 else b""
-
-            if "transfer-encoding: chunked" in headers_part.lower():
-                raw_body = _decode_chunked(raw_body)
-
-            body_part = raw_body.decode("utf-8", errors="ignore")
-            status_line = (
-                headers_part.splitlines()[0]
-                if headers_part.splitlines()
-                else "HTTP/1.1 500"
-            )
-            status_code = (
-                int(status_line.split()[1]) if len(status_line.split()) > 1 else 500
-            )
-
-            if status_code == 200:
-                return {
-                    "status": "Aktif",
-                    "proxy": display_proxy,
-                    "detected_ip": _detected_ip(body_part),
-                    "latency_ms": elapsed,
-                    "detail": "Koneksi SOCKS4 berhasil via python-socks.",
-                }
-            return {
-                "status": "Gagal",
-                "proxy": display_proxy,
-                "detected_ip": "-",
-                "latency_ms": elapsed,
-                "detail": f"HTTP Status Code: {status_code}",
-            }
-
-        proxy_string = _proxy_url_with_credentials(
-            proto, p_host, p_port, username, password
-        )
-        status_code, body_text = _fetch_via_http_proxy(
-            effective_target, proxy_string
-        )
         elapsed = round((time.perf_counter() - start) * 1000, 1)
-
         if status_code == 200:
+            detail = (
+                "Koneksi SOCKS4 berhasil via python-socks."
+                if proto == "socks4"
+                else "Koneksi berhasil dan proxy merespons dengan baik."
+            )
             return {
                 "status": "Aktif",
                 "proxy": display_proxy,
                 "detected_ip": _detected_ip(body_text),
                 "latency_ms": elapsed,
-                "detail": "Koneksi berhasil dan proxy merespons dengan baik.",
+                "detail": detail,
             }
         return {
             "status": "Gagal",
@@ -339,11 +449,11 @@ def cek_proxy(
             "latency_ms": elapsed,
             "detail": f"HTTP Status Code: {status_code}",
         }
-    except Exception as error:
-        return {
-            "status": "Gagal",
-            "proxy": display_proxy,
-            "detected_ip": "-",
-            "latency_ms": round((time.perf_counter() - start) * 1000, 1),
-            "detail": f"Error: {_sanitize_error(error, username, password)}",
-        }
+
+    return {
+        "status": "Gagal",
+        "proxy": display_proxy,
+        "detected_ip": "-",
+        "latency_ms": round((time.perf_counter() - start) * 1000, 1),
+        "detail": f"Error: {_sanitize_error(last_error, username, password)}",
+    }

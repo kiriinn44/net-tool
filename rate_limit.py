@@ -7,11 +7,13 @@ window 60 detik. Nilai default dapat diubah lewat environment:
 - NET_TOOL_RATE_LIMIT_HEAVY_PER_MINUTE (default 10)
 
 Isi 0 untuk menonaktifkan kelompok tersebut, misalnya saat pengembangan
-lokal. Header X-Forwarded-For sengaja tidak dipercaya secara default agar
-klien tidak bisa memalsukan identitas rate limit; alamat yang dipakai
-adalah alamat koneksi langsung dari ASGI server.
+lokal. Header X-Forwarded-For hanya dipercaya bila
+NET_TOOL_TRUST_PROXY_HEADERS=1 atau aplikasi berjalan di Render
+(RENDER=true), karena di belakang reverse proxy alamat koneksi langsung
+adalah alamat proxy, bukan pengunjung.
 """
 
+import ipaddress
 import math
 import os
 import threading
@@ -62,6 +64,11 @@ class ExternalToolRateLimitMiddleware(BaseHTTPMiddleware):
         }
         self._requests = {}
         self._lock = threading.Lock()
+        self.trust_proxy_headers = (
+            os.getenv("NET_TOOL_TRUST_PROXY_HEADERS", "").strip().lower()
+            in {"1", "true", "yes"}
+            or os.getenv("RENDER", "").strip().lower() == "true"
+        )
 
     def _group_for_path(self, path):
         if path in HEAVY_PATHS:
@@ -105,6 +112,17 @@ class ExternalToolRateLimitMiddleware(BaseHTTPMiddleware):
 
             return True, remaining, None
 
+    def _client_ip(self, request):
+        if self.trust_proxy_headers:
+            forwarded_for = request.headers.get("x-forwarded-for", "")
+            for candidate in forwarded_for.split(","):
+                candidate = candidate.strip()
+                try:
+                    return str(ipaddress.ip_address(candidate))
+                except ValueError:
+                    continue
+        return request.client.host if request.client else "unknown"
+
     async def dispatch(self, request, call_next):
         if request.method != "POST":
             return await call_next(request)
@@ -113,7 +131,7 @@ class ExternalToolRateLimitMiddleware(BaseHTTPMiddleware):
         if group is None:
             return await call_next(request)
 
-        client_ip = request.client.host if request.client else "unknown"
+        client_ip = self._client_ip(request)
         allowed, remaining, retry_after = self._check(
             group, client_ip, time.monotonic()
         )

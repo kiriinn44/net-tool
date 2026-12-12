@@ -2,7 +2,7 @@ import concurrent.futures
 import ipaddress
 import re
 
-import dns.resolver
+from tools.DNS.dns_lookup.service_dns import lookup_via_direct_doh
 
 
 COMMON_SUBDOMAINS = (
@@ -38,7 +38,6 @@ COMMON_SUBDOMAINS = (
     "api-v1",
 )
 MAX_WORKERS = 5
-QUERY_TIMEOUT = 1.5
 
 
 def _normalize_domain(target):
@@ -69,19 +68,21 @@ def _normalize_domain(target):
 
 
 def _lookup_a_record(name):
-    resolver = dns.resolver.Resolver()
-    resolver.timeout = QUERY_TIMEOUT
-    resolver.lifetime = QUERY_TIMEOUT
-    try:
-        answers = resolver.resolve(name, "A", lifetime=QUERY_TIMEOUT)
-    except (
-        dns.resolver.NXDOMAIN,
-        dns.resolver.NoAnswer,
-        dns.resolver.NoNameservers,
-        dns.resolver.LifetimeTimeout,
-    ):
-        return []
-    return [answer.address for answer in answers]
+    result = lookup_via_direct_doh(name, "A")
+    addresses = []
+    for record in result["records"]:
+        if record.get("type") != "A":
+            continue
+        address = str(record.get("data", "")).strip()
+        try:
+            parsed = ipaddress.ip_address(address)
+        except ValueError:
+            continue
+        # Abaikan fake-IP OpenClash bila suatu saat muncul dari resolver.
+        if parsed in ipaddress.ip_network("198.18.0.0/15"):
+            continue
+        addresses.append(address)
+    return addresses
 
 
 def find_subdomains(target):

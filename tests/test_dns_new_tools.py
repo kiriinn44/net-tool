@@ -1,6 +1,5 @@
 import unittest
 from unittest.mock import patch
-from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
 
@@ -16,19 +15,22 @@ class NewDnsToolsTests(unittest.TestCase):
     def setUp(self):
         self.client = TestClient(app)
 
-    @patch("tools.DNS.reverse_dns.service_reverse_dns.dns.resolver.Resolver")
-    def test_reverse_lookup_returns_ptr_hostname(self, mock_resolver):
-        mock_resolver.return_value.resolve.return_value = [
-            SimpleNamespace(to_text=lambda: "dns.example.")
-        ]
+    @patch("tools.DNS.reverse_dns.service_reverse_dns.lookup_via_direct_doh")
+    def test_reverse_lookup_returns_ptr_hostname(self, mock_lookup):
+        mock_lookup.return_value = {
+            "resolver": "Cloudflare DNS-over-HTTPS",
+            "status": "NOERROR - query DNS berhasil.",
+            "success": True,
+            "records": [{"type": "PTR", "data": "dns.example."}],
+        }
 
         result = reverse_lookup("185.199.108.153")
 
         self.assertEqual(result["ip"], "185.199.108.153")
         self.assertEqual(result["hostname"], "dns.example")
         self.assertEqual(result["status"], "Ditemukan")
-        mock_resolver.return_value.resolve.assert_called_once_with(
-            "153.108.199.185.in-addr.arpa", "PTR", lifetime=3
+        mock_lookup.assert_called_once_with(
+            "153.108.199.185.in-addr.arpa", "PTR"
         )
 
     def test_reverse_lookup_rejects_invalid_ip(self):

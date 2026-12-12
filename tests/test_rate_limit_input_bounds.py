@@ -83,6 +83,21 @@ class RateLimitTests(unittest.TestCase):
             response = asyncio.run(middleware.dispatch(request, call_next))
             self.assertEqual(response.status_code, 200)
 
+    def test_forwarded_for_is_used_only_when_proxy_headers_are_trusted(self):
+        middleware = self.make_middleware()
+        request = SimpleNamespace(
+            method="POST",
+            url=SimpleNamespace(path="/dns/dns-lookup"),
+            client=SimpleNamespace(host="10.0.0.1"),
+            headers={"x-forwarded-for": "203.0.113.9, 10.0.0.1"},
+        )
+
+        middleware.trust_proxy_headers = False
+        self.assertEqual(middleware._client_ip(request), "10.0.0.1")
+
+        middleware.trust_proxy_headers = True
+        self.assertEqual(middleware._client_ip(request), "203.0.113.9")
+
     def test_limits_can_be_configured_or_disabled_by_environment(self):
         with patch.dict(
             os.environ,
