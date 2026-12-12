@@ -8,9 +8,8 @@
 # File berhubungan: tools/IP/whois/service_whois.py, router.py, whois.html.
 import html
 import json
-from io import BytesIO
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from fastapi.testclient import TestClient
 
@@ -45,17 +44,58 @@ def contoh_data_domain():
 class WhoisDomainTests(unittest.TestCase):
     def test_domain_rdap_uses_iana_bootstrap_and_domain_endpoint(self):
         bootstrap = {"services": [[["com"], ["https://rdap.example/"]]]}
-        responses = [
-            BytesIO(json.dumps(bootstrap).encode()),
-            BytesIO(json.dumps(contoh_data_domain()).encode()),
-        ]
+        responses = []
+        for payload in (bootstrap, contoh_data_domain()):
+            response = MagicMock()
+            response.content = json.dumps(payload).encode()
+            responses.append(response)
 
-        with patch("urllib.request.urlopen", side_effect=responses) as urlopen:
+        client = MagicMock()
+        client.__enter__.return_value.get.side_effect = responses
+        with patch.object(
+            service_whois.httpx,
+            "Client",
+            return_value=client,
+        ) as mock_client:
             data = service_whois.cari_rdap_domain("Example.com")
 
-        request = urlopen.call_args_list[1].args[0]
-        self.assertEqual(request.full_url, "https://rdap.example/domain/example.com")
         self.assertEqual(data["ldhName"], "EXAMPLE.COM")
+        mock_client.assert_called_with(timeout=8, trust_env=False, proxy=None)
+        second_request = client.__enter__.return_value.get.call_args_list[1]
+        self.assertEqual(
+            second_request.args[0],
+            "https://rdap.example/domain/example.com",
+        )
+
+    def test_real_ip_lookup_uses_direct_bootstrap_doh_and_skips_fake_ip(self):
+        results = [
+            {
+                "resolver": "Google DNS-over-HTTPS",
+                "status": "NOERROR",
+                "success": True,
+                "records": [{"type": "A", "data": "198.18.0.10"}],
+            },
+            {
+                "resolver": "Cloudflare DNS-over-HTTPS",
+                "status": "NOERROR",
+                "success": True,
+                "records": [{"type": "A", "data": "203.0.113.4"}],
+            },
+        ]
+        with patch.object(
+            service_whois,
+            "_lookup_resolver",
+            side_effect=results,
+        ) as lookup:
+            ip, domain = service_whois.cari_ip_asli_pakai_doh("Example.com")
+
+        self.assertEqual((ip, domain), ("203.0.113.4", "example.com"))
+        self.assertEqual(lookup.call_count, 2)
+        self.assertEqual(lookup.call_args_list[0].args[0]["hostname"], "dns.google")
+        self.assertEqual(
+            lookup.call_args_list[1].args[0]["hostname"],
+            "cloudflare-dns.com",
+        )
 
     def test_domain_result_keeps_registration_and_ip_data_separate(self):
         ip_data = {

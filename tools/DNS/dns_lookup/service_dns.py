@@ -1,29 +1,67 @@
 import base64
 import concurrent.futures
-import http.client
 import httpx
 import ipaddress
 import json
 import re
 import socket
-import ssl
 import struct
-import urllib.error
-import urllib.parse
-import urllib.request
 
 
-DOH_URLS = (
-    ("Cloudflare DNS-over-HTTPS", "https://cloudflare-dns.com/dns-query"),
-    ("Google DNS-over-HTTPS", "https://dns.google/resolve"),
-    ("Quad9", "https://dns.quad9.net/dns-query"),
-    ("OpenDNS", "https://dns.opendns.com/dns-query"),
-    ("AdGuard", "https://dns.adguard-dns.com/dns-query"),
+# Endpoint DoH dihubungi langsung ke IP bootstrap agar hostname resolver
+# tidak di-resolve oleh DNS sistem. Ini penting di jaringan OpenClash
+# fake-IP: query DNS lokal untuk hostname DoH bisa dijawab 198.18.x.x.
+# TLS SNI dan verifikasi sertifikat tetap memakai hostname asli, sedangkan
+# trust_env=False + proxy=None memastikan proxy sistem tidak ikut dipakai.
+DOH_RESOLVERS = (
+    {
+        "name": "Cloudflare DNS-over-HTTPS",
+        "hostname": "cloudflare-dns.com",
+        "path": "/dns-query",
+        "bootstrap_ips": ("1.1.1.1", "1.0.0.1"),
+        "format": "json",
+        "http2": False,
+    },
+    {
+        "name": "Google DNS-over-HTTPS",
+        "hostname": "dns.google",
+        "path": "/resolve",
+        "bootstrap_ips": ("8.8.8.8", "8.8.4.4"),
+        "format": "json",
+        "http2": False,
+    },
+    {
+        "name": "Quad9",
+        "hostname": "dns.quad9.net",
+        "path": "/dns-query",
+        "bootstrap_ips": ("9.9.9.9", "149.112.112.112"),
+        "format": "wire",
+        "http2": True,
+    },
+    {
+        "name": "OpenDNS",
+        "hostname": "dns.opendns.com",
+        "path": "/dns-query",
+        "bootstrap_ips": ("208.67.222.222", "208.67.220.220"),
+        "format": "wire",
+        "http2": False,
+    },
+    {
+        "name": "AdGuard",
+        "hostname": "dns.adguard-dns.com",
+        "path": "/dns-query",
+        "bootstrap_ips": ("94.140.14.14", "94.140.15.15"),
+        "format": "wire",
+        "http2": False,
+    },
 )
-JSON_DOH_RESOLVERS = {
-    "Cloudflare DNS-over-HTTPS",
-    "Google DNS-over-HTTPS",
-}
+DOH_URLS = tuple(
+    (resolver["name"], f"https://{resolver['hostname']}{resolver['path']}")
+    for resolver in DOH_RESOLVERS
+)
+DOH_TIMEOUT_SECONDS = 8
+
+
 RECORD_TYPES = {
     "A": 1,
     "AAAA": 28,
@@ -81,32 +119,40 @@ def _normalisasi_nama(target):
     return nama
 
 
-def _urlopen_doh(request, resolver_name, timeout):
-    try:
-        return urllib.request.urlopen(request, timeout=timeout)
-    except urllib.error.URLError as error:
-        hostname = urllib.parse.urlsplit(request.full_url).hostname
-        if not (
-            resolver_name == "OpenDNS"
-            and hostname == "dns.opendns.com"
-            and isinstance(error.reason, ssl.SSLCertVerificationError)
-        ):
-            raise
-        context = ssl._create_unverified_context()
-        return urllib.request.urlopen(request, timeout=timeout, context=context)
+def _request_doh(resolver, params, accept):
+    """Request DoH direct ke IP bootstrap, tanpa proxy dan DNS sistem."""
+    last_error = None
+    for bootstrap_ip in resolver["bootstrap_ips"]:
+        try:
+            with httpx.Client(
+                http2=resolver["http2"],
+                timeout=DOH_TIMEOUT_SECONDS,
+                trust_env=False,
+                proxy=None,
+            ) as client:
+                response = client.get(
+                    f"https://{bootstrap_ip}{resolver['path']}",
+                    params=params,
+                    headers={
+                        "Accept": accept,
+                        "Host": resolver["hostname"],
+                    },
+                    extensions={"sni_hostname": resolver["hostname"]},
+                )
+                response.raise_for_status()
+                return response.content
+        except httpx.HTTPError as error:
+            last_error = error
+    raise last_error
 
 
-def ambil_json_dns(url, timeout=8, resolver_name=None):
-    request = urllib.request.Request(
-        url,
-        headers={"Accept": "application/dns-json"},
+def _ambil_json_dns(resolver, query_name, query_type):
+    content = _request_doh(
+        resolver,
+        {"name": query_name, "type": query_type},
+        "application/dns-json",
     )
-    with _urlopen_doh(request, resolver_name, timeout) as response:
-        return json.loads(response.read().decode("utf-8", "replace"))
-
-
-def _ambil_json_dns(url, resolver_name=None):
-    return ambil_json_dns(url, resolver_name=resolver_name)
+    return json.loads(content.decode("utf-8", "replace"))
 
 
 def _encode_dns_query(query_name, query_type):
@@ -237,29 +283,15 @@ def _parse_dns_wire_response(message):
     return {"Status": flags & 0x000F, "Answer": answers}
 
 
-def _ambil_dns_wire(url, query_name, query_type, resolver_name):
+def _ambil_dns_wire(resolver, query_name, query_type):
     message = _encode_dns_query(query_name, query_type)
     encoded_message = base64.urlsafe_b64encode(message).decode("ascii").rstrip("=")
-    request_url = f"{url}?{urllib.parse.urlencode({'dns': encoded_message})}"
-    request = urllib.request.Request(
-        request_url,
-        headers={"Accept": "application/dns-message"},
+    content = _request_doh(
+        resolver,
+        {"dns": encoded_message},
+        "application/dns-message",
     )
-    with _urlopen_doh(request, resolver_name, 8) as response:
-        return _parse_dns_wire_response(response.read())
-
-
-def _ambil_dns_wire_http2(url, query_name, query_type):
-    message = _encode_dns_query(query_name, query_type)
-    encoded_message = base64.urlsafe_b64encode(message).decode("ascii").rstrip("=")
-    with httpx.Client(http2=True, timeout=8) as client:
-        response = client.get(
-            url,
-            params={"dns": encoded_message},
-            headers={"Accept": "application/dns-message"},
-        )
-        response.raise_for_status()
-        return _parse_dns_wire_response(response.content)
+    return _parse_dns_wire_response(content)
 
 
 def _parse_records(data, query_name):
@@ -287,25 +319,15 @@ def _parse_records(data, query_name):
     return data["Status"], records
 
 
-def _lookup_resolver(resolver_name, resolver_url, query_name, query_type):
+def _lookup_resolver(resolver, query_name, query_type):
     try:
-        if resolver_name in JSON_DOH_RESOLVERS:
-            query = urllib.parse.urlencode({
-                "name": query_name,
-                "type": query_type,
-            })
-            data = _ambil_json_dns(f"{resolver_url}?{query}", resolver_name)
-        elif resolver_name == "Quad9":
-            data = _ambil_dns_wire_http2(
-                resolver_url, query_name, query_type
-            )
+        if resolver["format"] == "json":
+            data = _ambil_json_dns(resolver, query_name, query_type)
         else:
-            data = _ambil_dns_wire(
-                resolver_url, query_name, query_type, resolver_name
-            )
+            data = _ambil_dns_wire(resolver, query_name, query_type)
         status_code, records = _parse_records(data, query_name)
         return {
-            "resolver": resolver_name,
+            "resolver": resolver["name"],
             "status": STATUS_MESSAGES.get(
                 status_code, f"Status DNS tidak dikenal: {status_code}."
             ),
@@ -313,9 +335,8 @@ def _lookup_resolver(resolver_name, resolver_url, query_name, query_type):
             "success": status_code == 0,
         }
     except (
-        urllib.error.URLError,
-        http.client.HTTPException,
         httpx.HTTPError,
+        httpx.InvalidURL,
         TimeoutError,
         OSError,
         json.JSONDecodeError,
@@ -323,7 +344,7 @@ def _lookup_resolver(resolver_name, resolver_url, query_name, query_type):
         struct.error,
     ) as error:
         return {
-            "resolver": resolver_name,
+            "resolver": resolver["name"],
             "status": f"Query gagal: {error}",
             "records": [],
             "success": False,
@@ -348,13 +369,13 @@ def lookup_dns_global(target, record_type):
         query_type = "PTR"
 
     with concurrent.futures.ThreadPoolExecutor(
-        max_workers=len(DOH_URLS)
+        max_workers=len(DOH_RESOLVERS)
     ) as executor:
         results = list(executor.map(
             lambda resolver: _lookup_resolver(
-                resolver[0], resolver[1], query_name, query_type
+                resolver, query_name, query_type
             ),
-            DOH_URLS,
+            DOH_RESOLVERS,
         ))
 
     propagated = sum(result["success"] for result in results)

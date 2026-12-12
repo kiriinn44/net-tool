@@ -2,15 +2,16 @@ import struct
 import unittest
 from unittest.mock import MagicMock, patch
 
+import httpx
+
 from fastapi.testclient import TestClient
 
 from main import app
 from tools.DNS.dns_lookup.service_dns import (
-    _ambil_dns_wire,
-    _ambil_dns_wire_http2,
+    DOH_RESOLVERS,
     _encode_dns_query,
     _parse_dns_wire_response,
-    ambil_json_dns,
+    _request_doh,
 )
 from tools.DNS.dns_propagation.service_dns_propagation import (
     RESOLVERS,
@@ -65,7 +66,8 @@ class DnsPropagationTests(unittest.TestCase):
 
     @patch(LOOKUP_RESOLVER)
     def test_compares_all_five_resolvers_and_builds_consensus(self, mock_query):
-        def answer(resolver_name, endpoint, domain, record_type):
+        def answer(resolver, domain, record_type):
+            resolver_name = resolver["name"]
             address = (
                 "192.0.2.1"
                 if resolver_name != "OpenDNS"
@@ -97,7 +99,8 @@ class DnsPropagationTests(unittest.TestCase):
 
     @patch(LOOKUP_RESOLVER)
     def test_marks_failed_resolver_without_stopping_other_resolvers(self, mock_query):
-        def answer(resolver_name, endpoint, domain, record_type):
+        def answer(resolver, domain, record_type):
+            resolver_name = resolver["name"]
             if resolver_name == "Quad9":
                 return resolver_result(
                     resolver_name,
@@ -135,58 +138,69 @@ class DnsPropagationTests(unittest.TestCase):
             ],
         )
 
-    def test_uses_eight_second_timeout_for_json_and_wire_doh(self):
-        json_response = MagicMock()
-        json_response.__enter__.return_value.read.return_value = (
-            b'{"Status": 0, "Answer": []}'
+    def test_doh_uses_bootstrap_ip_sni_and_no_system_proxy(self):
+        for resolver in DOH_RESOLVERS:
+            client = MagicMock()
+            client.__enter__.return_value.get.return_value.content = b"ok"
+            with patch(
+                "tools.DNS.dns_lookup.service_dns.httpx.Client",
+                return_value=client,
+            ) as mock_client:
+                content = _request_doh(
+                    resolver,
+                    {"name": "example.com", "type": "A"},
+                    "application/dns-json",
+                )
+
+            self.assertEqual(content, b"ok")
+            mock_client.assert_called_once_with(
+                http2=resolver["http2"],
+                timeout=8,
+                trust_env=False,
+                proxy=None,
+            )
+            request = client.__enter__.return_value.get.call_args
+            self.assertEqual(
+                request.args[0],
+                f"https://{resolver['bootstrap_ips'][0]}{resolver['path']}",
+            )
+            self.assertEqual(request.kwargs["headers"]["Host"], resolver["hostname"])
+            self.assertEqual(
+                request.kwargs["extensions"],
+                {"sni_hostname": resolver["hostname"]},
+            )
+
+    def test_doh_falls_back_to_second_bootstrap_ip(self):
+        resolver = DOH_RESOLVERS[0]
+        failed_client = MagicMock()
+        failed_client.__enter__.return_value.get.side_effect = httpx.ConnectError(
+            "bootstrap pertama gagal"
         )
-        with patch(
-            "tools.DNS.dns_lookup.service_dns._urlopen_doh",
-            return_value=json_response,
-        ) as mock_urlopen:
-            result = ambil_json_dns(
-                "https://cloudflare-dns.com/dns-query?name=example.com&type=A",
-                resolver_name="Cloudflare DNS-over-HTTPS",
-            )
+        success_client = MagicMock()
+        success_client.__enter__.return_value.get.return_value.content = b"ok"
 
-        self.assertEqual(result, {"Status": 0, "Answer": []})
-        self.assertEqual(mock_urlopen.call_args.args[2], 8)
-
-        wire = wire_response()
-        wire_http_response = MagicMock()
-        wire_http_response.__enter__.return_value.read.return_value = wire
-        with patch(
-            "tools.DNS.dns_lookup.service_dns._urlopen_doh",
-            return_value=wire_http_response,
-        ) as mock_urlopen:
-            result = _ambil_dns_wire(
-                RESOLVERS[3]["endpoint"],
-                "example.com",
-                "A",
-                RESOLVERS[3]["name"],
-            )
-
-        self.assertEqual(result["Answer"][0]["data"], "192.0.2.42")
-        self.assertEqual(mock_urlopen.call_args.args[2], 8)
-
-        http2_client = MagicMock()
-        http2_client.__enter__.return_value.get.return_value.content = wire
         with patch(
             "tools.DNS.dns_lookup.service_dns.httpx.Client",
-            return_value=http2_client,
-        ) as mock_client:
-            result = _ambil_dns_wire_http2(
-                RESOLVERS[2]["endpoint"],
-                "example.com",
-                "A",
+            side_effect=[failed_client, success_client],
+        ):
+            content = _request_doh(
+                resolver,
+                {"name": "example.com", "type": "A"},
+                "application/dns-json",
             )
 
-        self.assertEqual(result["Answer"][0]["data"], "192.0.2.42")
-        mock_client.assert_called_once_with(http2=True, timeout=8)
+        self.assertEqual(content, b"ok")
+        second_request = success_client.__enter__.return_value.get.call_args
+        self.assertTrue(
+            second_request.args[0].startswith(
+                f"https://{resolver['bootstrap_ips'][1]}/"
+            )
+        )
 
     @patch(LOOKUP_RESOLVER)
     def test_route_renders_dns_results_and_category_sibling(self, mock_query):
-        def answer(resolver_name, endpoint, domain, record_type):
+        def answer(resolver, domain, record_type):
+            resolver_name = resolver["name"]
             return resolver_result(
                 resolver_name,
                 [dns_record("A", "192.0.2.10")],

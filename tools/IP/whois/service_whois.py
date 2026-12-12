@@ -12,10 +12,13 @@ import ipaddress
 import json
 import re
 import urllib.error
-import urllib.request
 from urllib.parse import quote
 
-DOH_URLS = ["https://dns.google/resolve?name={domain}&type=A", "https://cloudflare-dns.com/dns-query?name={domain}&type=A"]
+import httpx
+
+from tools.DNS.dns_lookup.service_dns import DOH_RESOLVERS, _lookup_resolver
+
+DOH_RESOLVER_NAMES = ("Google DNS-over-HTTPS", "Cloudflare DNS-over-HTTPS")
 RDAP_CADANGAN = ["https://rdap.db.ripe.net/ip/{ip}", "https://rdap.apnic.net/ip/{ip}", "https://rdap.arin.net/ip/{ip}"]
 RDAP_DOMAIN_BOOTSTRAP = "https://data.iana.org/rdap/dns.json"
 RDAP_ASN_BOOTSTRAP = "https://data.iana.org/rdap/asn.json"
@@ -35,9 +38,11 @@ def normalisasi_domain(teks):
 
 
 def ambil_json_rdap(url, accept):
-    req = urllib.request.Request(url, headers={"Accept": accept})
-    with urllib.request.urlopen(req, timeout=8) as resp:
-        return json.loads(resp.read().decode("utf-8", "ignore"))
+    # Direct request: jangan ikuti proxy sistem/environment.
+    with httpx.Client(timeout=8, trust_env=False, proxy=None) as client:
+        response = client.get(url, headers={"Accept": accept})
+        response.raise_for_status()
+        return json.loads(response.content.decode("utf-8", "ignore"))
 
 
 def cek_apakah_ip(teks):
@@ -49,23 +54,27 @@ def cek_apakah_ip(teks):
 def cari_ip_asli_pakai_doh(domain):
     domain = normalisasi_domain(domain)
     error_terakhir = ""
-    for template in DOH_URLS:
-        url = template.format(domain=quote(domain, safe=".-"))
-        try:
-            req = urllib.request.Request(url, headers={"Accept": "application/dns-json"})
-            with urllib.request.urlopen(req, timeout=8) as resp:
-                data = json.loads(resp.read().decode("utf-8", "ignore"))
-            for jawab in data.get("Answer", []):
-                if jawab.get("type") == 1 and jawab.get("data"):
-                    ip = jawab["data"].strip()
-                    if ip.startswith("198.18."):
-                        continue
-                    ipaddress.ip_address(ip)
-                    return ip, domain
-            error_terakhir = f"DoH {url} tidak ada jawaban A"
-        except Exception as e:
-            error_terakhir = str(e)
+    resolvers = [
+        resolver
+        for name in DOH_RESOLVER_NAMES
+        for resolver in DOH_RESOLVERS
+        if resolver["name"] == name
+    ]
+    for resolver in resolvers:
+        # _lookup_resolver memakai IP bootstrap + SNI hostname asli dan
+        # trust_env=False, jadi tidak kena fake-IP maupun proxy sistem.
+        result = _lookup_resolver(resolver, domain, "A")
+        if not result["success"]:
+            error_terakhir = result["status"]
             continue
+        for jawab in result["records"]:
+            if jawab.get("type") == "A" and jawab.get("data"):
+                ip = str(jawab["data"]).strip()
+                if ip.startswith("198.18."):
+                    continue
+                ipaddress.ip_address(ip)
+                return ip, domain
+        error_terakhir = f"DoH {resolver['name']} tidak ada jawaban A"
     raise ValueError(f"Tidak bisa cari IP asli untuk '{domain}' pakai DoH. Error terakhir: {error_terakhir}")
 
 
@@ -73,7 +82,7 @@ def cari_rdap_domain(domain):
     domain = normalisasi_domain(domain)
     try:
         bootstrap = ambil_json_rdap(RDAP_DOMAIN_BOOTSTRAP, "application/json")
-    except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as e:
+    except (httpx.HTTPError, TimeoutError, OSError, json.JSONDecodeError) as e:
         raise ValueError(f"RDAP domain '{domain}' gagal membaca direktori IANA: {e}") from e
 
     services = bootstrap.get("services", [])
@@ -96,7 +105,7 @@ def cari_rdap_domain(domain):
         url = f"{base.rstrip('/')}/domain/{encoded_domain}"
         try:
             data = ambil_json_rdap(url, "application/rdap+json, application/json")
-        except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as e:
+        except (httpx.HTTPError, TimeoutError, OSError, json.JSONDecodeError) as e:
             errors.append(str(e))
             continue
         if not isinstance(data, dict) or not any(
@@ -172,9 +181,9 @@ def cari_rdap_ip(ip):
                         f"{base.rstrip('/')}/ip/{alamat}",
                         "application/rdap+json, application/json",
                     )
-                except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as e:
+                except (httpx.HTTPError, TimeoutError, OSError, json.JSONDecodeError) as e:
                     errors.append(str(e))
-    except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError, ValueError) as e:
+    except (httpx.HTTPError, TimeoutError, OSError, json.JSONDecodeError, ValueError) as e:
         errors.append(str(e))
 
     fallback = RDAP_CADANGAN if alamat.version == 4 else ["https://rdap.db.ripe.net/ip/{ip}", "https://rdap.apnic.net/ip/{ip}"]
@@ -184,7 +193,7 @@ def cari_rdap_ip(ip):
                 template.format(ip=alamat),
                 "application/rdap+json, application/json",
             )
-        except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as e:
+        except (httpx.HTTPError, TimeoutError, OSError, json.JSONDecodeError) as e:
             errors.append(str(e))
     detail = errors[-1] if errors else "server RDAP tidak memberikan data"
     raise ValueError(f"'{ip}' tidak ketemu di RDAP: {detail}")
@@ -203,7 +212,7 @@ def cari_rdap_asn(asn):
                             f"{base.rstrip('/')}/autnum/{asn}",
                             "application/rdap+json, application/json",
                         )
-                    except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as e:
+                    except (httpx.HTTPError, TimeoutError, OSError, json.JSONDecodeError) as e:
                         errors.append(str(e))
                 detail = errors[-1] if errors else "server RDAP ASN tidak memberikan data"
                 raise ValueError(f"RDAP ASN AS{asn} gagal mengambil data: {detail}")
@@ -322,7 +331,7 @@ def cek_input(target):
         try:
             data_asn = cari_info_asn_ip(target)
             hasil = olah_hasil_rdap(data, target, "", data_asn)
-        except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError, ValueError) as e:
+        except (httpx.HTTPError, TimeoutError, OSError, json.JSONDecodeError, ValueError) as e:
             hasil = olah_hasil_rdap(data, target, "")
             hasil["asn_error"] = f"Informasi ASN/organisasi tidak tersedia: {e}"
         hasil["sumber_ip"] = "Langsung dari input IP, tidak pakai DoH"
@@ -338,7 +347,7 @@ def cek_input(target):
         try:
             data_asn = cari_info_asn_ip(ip_asli)
             hasil["ip_info"] = olah_hasil_rdap(data_ip, ip_asli, data_asn=data_asn)
-        except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError, ValueError) as e:
+        except (httpx.HTTPError, TimeoutError, OSError, json.JSONDecodeError, ValueError) as e:
             hasil["ip_info"] = olah_hasil_rdap(data_ip, ip_asli)
             hasil["ip_info"]["asn_error"] = f"Informasi ASN/organisasi tidak tersedia: {e}"
         hasil["sumber_ip"] = f"IP asli dari DoH (HTTPS), domain {domain} -> IP {ip_asli}"
