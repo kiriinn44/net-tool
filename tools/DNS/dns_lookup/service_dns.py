@@ -351,6 +351,22 @@ def _lookup_resolver(resolver, query_name, query_type):
         }
 
 
+def lookup_via_direct_doh(query_name, query_type):
+    """Lookup satu record lewat DoH direct, Cloudflare lalu Google.
+
+    Dipakai tool yang hanya butuh satu resolver agar tidak kembali ke DNS
+    sistem/fake-IP. Hasil NXDOMAIN dianggap jawaban final; kegagalan
+    transport dicoba ke resolver berikutnya.
+    """
+    last_result = None
+    for resolver in DOH_RESOLVERS[:2]:
+        result = _lookup_resolver(resolver, query_name, query_type)
+        last_result = result
+        if result["success"] or result["status"].startswith("NXDOMAIN"):
+            return result
+    return last_result
+
+
 def lookup_dns_global(target, record_type):
     target = target.strip()
     record_type = record_type.strip().upper()

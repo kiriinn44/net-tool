@@ -1,4 +1,3 @@
-from dns.exception import DNSException
 from fastapi import APIRouter, Form, Request
 from fastapi.templating import Jinja2Templates
 
@@ -27,9 +26,6 @@ def lookup(request: Request, target: str = Form(..., max_length=253)):
     except ValueError as exc:
         hasil = None
         error = str(exc)
-    except DNSException as exc:
-        hasil = None
-        error = f"Resolver DNS tidak dapat menyelesaikan pencarian PTR: {exc}"
 
     return render(
         request,

@@ -56,12 +56,19 @@ def test_hostname_resolving_to_private_proxy_is_blocked():
             cek_proxy("proxy.example.com:8080")
 
 
-def test_credentials_are_encoded_for_connection_but_masked_in_result():
+def test_credentials_are_used_for_connection_but_masked_in_result():
     captured = {}
 
-    def fake_fetch(target_url, proxy_url):
-        captured["target_url"] = target_url
-        captured["proxy_url"] = proxy_url
+    def fake_fetch(target_url, proto, connect_host, port, username, password, hostname):
+        captured.update(
+            target_url=target_url,
+            proto=proto,
+            connect_host=connect_host,
+            port=port,
+            username=username,
+            password=password,
+            hostname=hostname,
+        )
         return 200, '{"origin": "203.0.113.10"}'
 
     with patch.object(
@@ -73,17 +80,17 @@ def test_credentials_are_encoded_for_connection_but_masked_in_result():
             password="p@ss:word",
         )
 
-    assert captured["proxy_url"] == (
-        "http://user%40contoh:p%40ss%3Aword@8.8.8.8:8080"
-    )
+    assert captured["connect_host"] == "8.8.8.8"
+    assert captured["username"] == "user@contoh"
+    assert captured["password"] == "p@ss:word"
     assert hasil["proxy"] == "http://8.8.8.8:8080"
     assert "user@contoh" not in str(hasil)
     assert "p@ss:word" not in str(hasil)
 
 
 def test_credentials_are_removed_from_error_detail():
-    def fake_fetch(target_url, proxy_url):
-        raise RuntimeError(f"gagal memakai {proxy_url}")
+    def fake_fetch(*args):
+        raise RuntimeError("gagal memakai pengguna rahasia")
 
     with patch.object(
         service_proxy_checker, "_fetch_via_http_proxy", side_effect=fake_fetch
@@ -97,6 +104,63 @@ def test_credentials_are_removed_from_error_detail():
     assert hasil["status"] == "Gagal"
     assert "pengguna" not in hasil["detail"]
     assert "rahasia" not in hasil["detail"]
+
+
+def test_hostname_proxy_connects_to_validated_ip_without_reresolving():
+    hasil_dns = [
+        (
+            socket.AF_INET,
+            socket.SOCK_STREAM,
+            socket.IPPROTO_TCP,
+            "",
+            ("8.8.8.8", 8080),
+        )
+    ]
+    captured = {}
+
+    def fake_fetch(target_url, proto, connect_host, port, username, password, hostname):
+        captured["connect_host"] = connect_host
+        captured["hostname"] = hostname
+        return 200, '{"origin": "8.8.8.8"}'
+
+    with patch.object(
+        service_proxy_checker.socket, "getaddrinfo", return_value=hasil_dns
+    ) as mock_dns, patch.object(
+        service_proxy_checker, "_fetch_via_http_proxy", side_effect=fake_fetch
+    ):
+        hasil = cek_proxy("proxy.example.com:8080")
+
+    assert hasil["status"] == "Aktif"
+    assert hasil["proxy"] == "http://proxy.example.com:8080"
+    assert captured == {
+        "connect_host": "8.8.8.8",
+        "hostname": "proxy.example.com",
+    }
+    mock_dns.assert_called_once()
+
+
+def test_hostname_proxy_falls_back_to_second_validated_ip():
+    hasil_dns = [
+        (socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_TCP, "", ("8.8.8.8", 8080)),
+        (socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_TCP, "", ("8.8.4.4", 8080)),
+    ]
+    attempts = []
+
+    def fake_fetch(target_url, proto, connect_host, port, username, password, hostname):
+        attempts.append(connect_host)
+        if connect_host == "8.8.8.8":
+            raise ConnectionError("IP pertama gagal")
+        return 200, '{"origin": "8.8.4.4"}'
+
+    with patch.object(
+        service_proxy_checker.socket, "getaddrinfo", return_value=hasil_dns
+    ), patch.object(
+        service_proxy_checker, "_fetch_via_http_proxy", side_effect=fake_fetch
+    ):
+        hasil = cek_proxy("proxy.example.com:8080")
+
+    assert hasil["status"] == "Aktif"
+    assert attempts == ["8.8.8.8", "8.8.4.4"]
 
 
 def test_password_is_not_reflected_in_page():
