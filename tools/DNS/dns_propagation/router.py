@@ -29,8 +29,8 @@ def halaman(request: Request):
 @router.post(URL)
 def cek(
     request: Request,
-    target: str = Form(...),
-    record_type: str = Form("A"),
+    target: str = Form(..., max_length=253),
+    record_type: str = Form("A", max_length=16),
 ):
     try:
         hasil = cek_propagasi_dns(target, record_type)

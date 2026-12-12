@@ -30,7 +30,7 @@ def halaman(request: Request):
 
 # Route 2: POST /ip/whois = Setelah klik tombol Cek WHOIS di form, data form dikirim ke sini
 @router.post(URL)
-def cek(request: Request, target: str = Form(...)):
+def cek(request: Request, target: str = Form(..., max_length=253)):
     try:
         # Lempar input ke rumus di service_whois.py, simpan hasilnya
         hasil = cek_input(target)

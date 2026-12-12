@@ -20,7 +20,7 @@ def halaman(request: Request):
 
 
 @router.post(URL)
-def lookup(request: Request, target: str = Form(...)):
+def lookup(request: Request, target: str = Form(..., max_length=253)):
     try:
         hasil = reverse_lookup(target)
         error = None

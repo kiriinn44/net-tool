@@ -30,8 +30,8 @@ def halaman(request: Request):
 @router.post(URL)
 def hitung(
     request: Request,
-    network: str = Form(...),
-    kebutuhan: str = Form(...),
+    network: str = Form(..., max_length=64),
+    kebutuhan: str = Form(..., max_length=4096),
 ):
     try:
         hasil = rencanakan_vlsm(network, kebutuhan)

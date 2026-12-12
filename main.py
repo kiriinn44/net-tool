@@ -136,6 +136,7 @@ from fastapi import FastAPI, Request
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from config import scan_tools
+from rate_limit import ExternalToolRateLimitMiddleware
 
 # ============================================================================
 # BAGIAN 2: BIKIN APP + DAFTARIN FOLDER STATIC + TEMPLATES
@@ -152,6 +153,7 @@ from config import scan_tools
 #   index.html, cari di folder templates/index.html.
 # ============================================================================
 app = FastAPI(title="Net-Tool")
+app.add_middleware(ExternalToolRateLimitMiddleware)
 app.mount("/static", StaticFiles(directory="static"), name="static")
 templates = Jinja2Templates(directory="templates")
 
