@@ -4,7 +4,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 from tools.DNS.dns_lookup.service_dns import (
-    DOH_URLS,
+    DOH_RESOLVERS,
     _lookup_resolver,
     _normalisasi_nama,
 )
@@ -19,12 +19,13 @@ RESOLVER_LABELS = {
 }
 RESOLVERS = tuple(
     {
-        "name": name,
-        "label": RESOLVER_LABELS[name],
+        "name": resolver["name"],
+        "label": RESOLVER_LABELS[resolver["name"]],
         "location": "Global (anycast)",
-        "endpoint": endpoint,
+        "endpoint": f"https://{resolver['hostname']}{resolver['path']}",
+        "config": resolver,
     }
-    for name, endpoint in DOH_URLS
+    for resolver in DOH_RESOLVERS
 )
 RECORD_TYPES = {"A": 1, "AAAA": 28, "CNAME": 5, "MX": 15, "TXT": 16, "NS": 2}
 
@@ -47,8 +48,7 @@ def _cek_satu_resolver(resolver, domain, record_type):
     mulai = time.perf_counter()
     try:
         response = _lookup_resolver(
-            resolver["name"],
-            resolver["endpoint"],
+            resolver["config"],
             domain,
             record_type,
         )
