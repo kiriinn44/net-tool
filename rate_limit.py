@@ -31,6 +31,7 @@ EXTERNAL_PATHS = {
     "/dns/dns-lookup",
     "/dns/dns-propagation",
     "/dns/reverse-dns",
+    "/dns/dns-leak/id",
     "/ip/whois",
 }
 
