@@ -299,24 +299,46 @@ def olah_hasil_rdap(data_rdap, ip_input, domain_input="", data_asn=None):
                     organisasi = bagian[3]
     cidr = "-"
     jumlah = 0
+    rule_cidr = []
+    prefix_tunggal = 32
     try:
         ip_awal = ipaddress.ip_address(start)
         ip_akhir = ipaddress.ip_address(end)
+        if ip_awal.version != ip_akhir.version or ip_akhir < ip_awal:
+            raise ValueError("Range RDAP tidak valid.")
         jumlah = int(ip_akhir) - int(ip_awal) + 1
-        for prefix in range(ip_awal.max_prefixlen, -1, -1):
-            if ip_awal.version == ip_akhir.version and (1 << (ip_awal.max_prefixlen - prefix)) == jumlah:
-                net = ipaddress.ip_network(f"{start}/{prefix}", strict=False)
-                if str(net.network_address) == start:
-                    cidr = f"{start}/{prefix}"
-                    break
-        if cidr == "-":
-            cidr = f"{start} - {end}"
+        networks = list(
+            ipaddress.summarize_address_range(ip_awal, ip_akhir)
+        )
+        cidr = (
+            str(networks[0])
+            if len(networks) == 1
+            else f"{start} - {end}"
+        )
+        tipe_rule = "IP-CIDR6" if ip_awal.version == 6 else "IP-CIDR"
+        rule_cidr = [
+            f"{tipe_rule},{network},PROXY,no-resolve"
+            for network in networks
+        ]
+        prefix_tunggal = ip_awal.max_prefixlen
     except ValueError:
-        cidr = f"{start} - {end}"
+        cidr = f"{start} - {end}" if start and end else "-"
+        try:
+            ip_tunggal = ipaddress.ip_address(ip_input)
+        except ValueError:
+            ip_tunggal = None
+        if ip_tunggal is not None:
+            prefix_tunggal = ip_tunggal.max_prefixlen
+            tipe_rule = (
+                "IP-CIDR6" if ip_tunggal.version == 6 else "IP-CIDR"
+            )
+            rule_cidr = [
+                f"{tipe_rule},{ip_tunggal}/{prefix_tunggal},PROXY,no-resolve"
+            ]
     if domain_input:
         rule = f"DOMAIN-SUFFIX,{domain_input},PROXY"
     else:
-        rule = f"IP-CIDR,{cidr},PROXY,no-resolve" if cidr != "-" else f"IP-CIDR,{ip_input}/32,PROXY,no-resolve"
+        rule = "\n".join(rule_cidr)
     hasil = {
         "ip": ip_input,
         "domain": domain_input,
@@ -336,6 +358,8 @@ def olah_hasil_rdap(data_rdap, ip_input, domain_input="", data_asn=None):
         "status": data_rdap.get("status", ["-"])[0] if data_rdap.get("status") else "-",
         "abuse": abuse,
         "rule_openclash": rule,
+        "rule_openclash_cidr": rule_cidr,
+        "prefix_tunggal": prefix_tunggal,
     }
     return hasil
 def _cek_input_dengan_deadline(target):
