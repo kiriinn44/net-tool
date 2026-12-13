@@ -8,6 +8,7 @@
 # File berhubungan: router.py, whois.html, meta.py.
 # Konsep: DoH = DNS lewat HTTPS port 443. DNS biasa pakai port 53, dipegang OpenClash jadi 198.18.x.x. DoH pakai HTTPS, tidak dipegang OpenClash, jadi dapet IP asli.
 # Kalau input IP: Langsung RDAP, tidak perlu DoH
+import contextvars
 import ipaddress
 import json
 import re
@@ -16,6 +17,7 @@ from urllib.parse import quote
 
 import httpx
 
+from external_limits import Deadline, read_response_limited
 from tools.DNS.dns_lookup.service_dns import DOH_RESOLVERS, _lookup_resolver
 
 DOH_RESOLVER_NAMES = ("Google DNS-over-HTTPS", "Cloudflare DNS-over-HTTPS")
@@ -23,6 +25,9 @@ RDAP_CADANGAN = ["https://rdap.db.ripe.net/ip/{ip}", "https://rdap.apnic.net/ip/
 RDAP_DOMAIN_BOOTSTRAP = "https://data.iana.org/rdap/dns.json"
 RDAP_ASN_BOOTSTRAP = "https://data.iana.org/rdap/asn.json"
 RIPESTAT_NETWORK_INFO = "https://stat.ripe.net/data/network-info/data.json?resource={ip}"
+WHOIS_DEADLINE_SECONDS = 20
+MAX_RDAP_RESPONSE_BYTES = 2 * 1024 * 1024
+_deadline_context = contextvars.ContextVar("whois_deadline", default=None)
 
 
 def normalisasi_domain(teks):
@@ -39,10 +44,19 @@ def normalisasi_domain(teks):
 
 def ambil_json_rdap(url, accept):
     # Direct request: jangan ikuti proxy sistem/environment.
-    with httpx.Client(timeout=8, trust_env=False, proxy=None) as client:
-        response = client.get(url, headers={"Accept": accept})
-        response.raise_for_status()
-        return json.loads(response.content.decode("utf-8", "ignore"))
+    deadline = _deadline_context.get()
+    timeout = deadline.timeout(8) if deadline is not None else 8
+    with httpx.Client(timeout=timeout, trust_env=False, proxy=None) as client:
+        with client.stream(
+            "GET", url, headers={"Accept": accept}
+        ) as response:
+            response.raise_for_status()
+            if deadline is not None:
+                deadline.check()
+            content = read_response_limited(
+                response, MAX_RDAP_RESPONSE_BYTES
+            )
+        return json.loads(content.decode("utf-8", "ignore"))
 
 
 def cek_apakah_ip(teks):
@@ -63,7 +77,9 @@ def cari_ip_asli_pakai_doh(domain):
     for resolver in resolvers:
         # _lookup_resolver memakai IP bootstrap + SNI hostname asli dan
         # trust_env=False, jadi tidak kena fake-IP maupun proxy sistem.
-        result = _lookup_resolver(resolver, domain, "A")
+        result = _lookup_resolver(
+            resolver, domain, "A", deadline=_deadline_context.get()
+        )
         if not result["success"]:
             error_terakhir = result["status"]
             continue
@@ -322,7 +338,7 @@ def olah_hasil_rdap(data_rdap, ip_input, domain_input="", data_asn=None):
         "rule_openclash": rule,
     }
     return hasil
-def cek_input(target):
+def _cek_input_dengan_deadline(target):
     target = (target or "").strip()
     if not target:
         raise ValueError("Isi dulu IP atau domain-nya, contoh: 1.1.1.1 atau github.com")
@@ -354,3 +370,11 @@ def cek_input(target):
     except ValueError as e:
         hasil["ip_error"] = str(e)
     return hasil
+
+
+def cek_input(target):
+    token = _deadline_context.set(Deadline(WHOIS_DEADLINE_SECONDS))
+    try:
+        return _cek_input_dengan_deadline(target)
+    finally:
+        _deadline_context.reset(token)

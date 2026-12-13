@@ -39,7 +39,7 @@ class NewDnsToolsTests(unittest.TestCase):
 
     @patch("tools.DNS.subdomain_finder.service_subdomain_finder._lookup_a_record")
     def test_subdomain_finder_checks_thirty_names_and_returns_live_only(self, mock_lookup):
-        mock_lookup.side_effect = lambda name: (
+        mock_lookup.side_effect = lambda name, deadline=None: (
             ["192.0.2.10"] if name == "www.example.com" else []
         )
 

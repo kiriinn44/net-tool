@@ -1,12 +1,11 @@
 from fastapi import APIRouter, Form, Request
-from fastapi.templating import Jinja2Templates
 
-from config import render
+from config import render, tool_templates
 from .meta import URL
 from .service_subdomain_finder import find_subdomains
 
 router = APIRouter()
-templates = Jinja2Templates(directory=["tools/DNS/subdomain_finder", "templates"])
+templates = tool_templates(__file__)
 
 
 def _context(target="", hasil=None, error=None):

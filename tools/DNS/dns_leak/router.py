@@ -1,13 +1,12 @@
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
-from fastapi.templating import Jinja2Templates
 
-from config import render
+from config import render, tool_templates
 from .meta import URL
 from .service_dns_leak import ambil_run_id
 
 router = APIRouter()
-templates = Jinja2Templates(directory=["tools/DNS/dns_leak", "templates"])
+templates = tool_templates(__file__)
 
 
 @router.get(URL)

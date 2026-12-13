@@ -34,7 +34,7 @@ class DnsLookupTests(unittest.TestCase):
 
     @patch(LOOKUP_RESOLVER)
     def test_domain_lookup_returns_matching_dns_data(self, mock_lookup):
-        def answer(resolver, query_name, query_type):
+        def answer(resolver, query_name, query_type, **kwargs):
             resolver_name = resolver["name"]
             return resolver_result(
                 resolver_name,
@@ -56,7 +56,7 @@ class DnsLookupTests(unittest.TestCase):
 
     @patch(LOOKUP_RESOLVER)
     def test_ip_input_automatically_uses_reverse_ptr_query(self, mock_lookup):
-        def answer(resolver, query_name, query_type):
+        def answer(resolver, query_name, query_type, **kwargs):
             resolver_name = resolver["name"]
             self.assertEqual(query_name, "8.8.8.8.in-addr.arpa")
             self.assertEqual(query_type, "PTR")
@@ -83,7 +83,7 @@ class DnsLookupTests(unittest.TestCase):
 
     @patch(LOOKUP_RESOLVER)
     def test_reports_nxdomain_without_treating_it_as_transport_error(self, mock_lookup):
-        def answer(resolver, query_name, query_type):
+        def answer(resolver, query_name, query_type, **kwargs):
             resolver_name = resolver["name"]
             return resolver_result(
                 resolver_name,
@@ -106,7 +106,7 @@ class DnsLookupTests(unittest.TestCase):
         self,
         mock_lookup,
     ):
-        def answer(resolver, query_name, query_type):
+        def answer(resolver, query_name, query_type, **kwargs):
             resolver_name = resolver["name"]
             if resolver_name == "Cloudflare DNS-over-HTTPS":
                 return resolver_result(
@@ -130,7 +130,7 @@ class DnsLookupTests(unittest.TestCase):
 
     @patch(LOOKUP_RESOLVER)
     def test_reports_error_when_all_resolvers_are_unavailable(self, mock_lookup):
-        def answer(resolver, query_name, query_type):
+        def answer(resolver, query_name, query_type, **kwargs):
             resolver_name = resolver["name"]
             return resolver_result(
                 resolver_name,
@@ -159,7 +159,7 @@ class DnsLookupTests(unittest.TestCase):
         self,
         mock_lookup,
     ):
-        def answer(resolver, query_name, query_type):
+        def answer(resolver, query_name, query_type, **kwargs):
             resolver_name = resolver["name"]
             return resolver_result(
                 resolver_name,

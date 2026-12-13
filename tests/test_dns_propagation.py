@@ -66,7 +66,7 @@ class DnsPropagationTests(unittest.TestCase):
 
     @patch(LOOKUP_RESOLVER)
     def test_compares_all_five_resolvers_and_builds_consensus(self, mock_query):
-        def answer(resolver, domain, record_type):
+        def answer(resolver, domain, record_type, **kwargs):
             resolver_name = resolver["name"]
             address = (
                 "192.0.2.1"
@@ -99,7 +99,7 @@ class DnsPropagationTests(unittest.TestCase):
 
     @patch(LOOKUP_RESOLVER)
     def test_marks_failed_resolver_without_stopping_other_resolvers(self, mock_query):
-        def answer(resolver, domain, record_type):
+        def answer(resolver, domain, record_type, **kwargs):
             resolver_name = resolver["name"]
             if resolver_name == "Quad9":
                 return resolver_result(
@@ -141,7 +141,8 @@ class DnsPropagationTests(unittest.TestCase):
     def test_doh_uses_bootstrap_ip_sni_and_no_system_proxy(self):
         for resolver in DOH_RESOLVERS:
             client = MagicMock()
-            client.__enter__.return_value.get.return_value.content = b"ok"
+            response = client.__enter__.return_value.stream.return_value.__enter__.return_value
+            response.iter_bytes.return_value = [b"ok"]
             with patch(
                 "tools.DNS.dns_lookup.service_dns.httpx.Client",
                 return_value=client,
@@ -159,9 +160,9 @@ class DnsPropagationTests(unittest.TestCase):
                 trust_env=False,
                 proxy=None,
             )
-            request = client.__enter__.return_value.get.call_args
+            request = client.__enter__.return_value.stream.call_args
             self.assertEqual(
-                request.args[0],
+                request.args[1],
                 f"https://{resolver['bootstrap_ips'][0]}{resolver['path']}",
             )
             self.assertEqual(request.kwargs["headers"]["Host"], resolver["hostname"])
@@ -173,11 +174,12 @@ class DnsPropagationTests(unittest.TestCase):
     def test_doh_falls_back_to_second_bootstrap_ip(self):
         resolver = DOH_RESOLVERS[0]
         failed_client = MagicMock()
-        failed_client.__enter__.return_value.get.side_effect = httpx.ConnectError(
+        failed_client.__enter__.return_value.stream.side_effect = httpx.ConnectError(
             "bootstrap pertama gagal"
         )
         success_client = MagicMock()
-        success_client.__enter__.return_value.get.return_value.content = b"ok"
+        response = success_client.__enter__.return_value.stream.return_value.__enter__.return_value
+        response.iter_bytes.return_value = [b"ok"]
 
         with patch(
             "tools.DNS.dns_lookup.service_dns.httpx.Client",
@@ -190,16 +192,16 @@ class DnsPropagationTests(unittest.TestCase):
             )
 
         self.assertEqual(content, b"ok")
-        second_request = success_client.__enter__.return_value.get.call_args
+        second_request = success_client.__enter__.return_value.stream.call_args
         self.assertTrue(
-            second_request.args[0].startswith(
+            second_request.args[1].startswith(
                 f"https://{resolver['bootstrap_ips'][1]}/"
             )
         )
 
     @patch(LOOKUP_RESOLVER)
     def test_route_renders_dns_results_and_category_sibling(self, mock_query):
-        def answer(resolver, domain, record_type):
+        def answer(resolver, domain, record_type, **kwargs):
             resolver_name = resolver["name"]
             return resolver_result(
                 resolver_name,

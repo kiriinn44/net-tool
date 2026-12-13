@@ -7,14 +7,13 @@
 # Kapan edit: Ubah URL, input form, atau template yang digunakan.
 # File berhubungan: service.py, cek_cidr.html, meta.py, config.py.
 from fastapi import APIRouter, Form, Request
-from fastapi.templating import Jinja2Templates
 
-from config import render
+from config import render, tool_templates
 from .meta import URL
 from .service import cek_ip_dan_overlap
 
 router = APIRouter()
-templates = Jinja2Templates(directory=["tools/IP/cek_cidr", "templates"])
+templates = tool_templates(__file__)
 
 
 @router.get(URL)

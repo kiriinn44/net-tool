@@ -1,12 +1,11 @@
 from fastapi import APIRouter, Form, Request
-from fastapi.templating import Jinja2Templates
 
-from config import render
+from config import render, tool_templates
 from .meta import URL
 from .service_dns_propagation import cek_propagasi_dns
 
 router = APIRouter()
-templates = Jinja2Templates(directory=["tools/DNS/dns_propagation", "templates"])
+templates = tool_templates(__file__)
 RECORD_TYPE_OPTIONS = ("A", "AAAA", "MX", "TXT", "NS")
 
 

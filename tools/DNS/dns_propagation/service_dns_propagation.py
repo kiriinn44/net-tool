@@ -3,7 +3,9 @@ import re
 import time
 from concurrent.futures import ThreadPoolExecutor
 
+from external_limits import Deadline
 from tools.DNS.dns_lookup.service_dns import (
+    DOH_DEADLINE_SECONDS,
     DOH_RESOLVERS,
     _lookup_resolver,
     _normalisasi_nama,
@@ -44,13 +46,14 @@ def normalisasi_domain(target):
     raise ValueError("Masukkan nama domain, bukan alamat IP.")
 
 
-def _cek_satu_resolver(resolver, domain, record_type):
+def _cek_satu_resolver(resolver, domain, record_type, deadline=None):
     mulai = time.perf_counter()
     try:
         response = _lookup_resolver(
             resolver["config"],
             domain,
             record_type,
+            deadline=deadline,
         )
         records = [
             {"type": record["type"], "data": str(record["data"])}
@@ -102,9 +105,12 @@ def cek_propagasi_dns(target, record_type):
         raise ValueError("Pilih record A, AAAA, CNAME, MX, TXT, atau NS.")
     domain = normalisasi_domain(target)
 
+    deadline = Deadline(DOH_DEADLINE_SECONDS)
     with ThreadPoolExecutor(max_workers=len(RESOLVERS)) as executor:
         results = list(executor.map(
-            lambda resolver: _cek_satu_resolver(resolver, domain, record_type),
+            lambda resolver: _cek_satu_resolver(
+                resolver, domain, record_type, deadline=deadline
+            ),
             RESOLVERS,
         ))
 

@@ -7,13 +7,17 @@ window 60 detik. Nilai default dapat diubah lewat environment:
 - NET_TOOL_RATE_LIMIT_HEAVY_PER_MINUTE (default 10)
 
 Isi 0 untuk menonaktifkan kelompok tersebut, misalnya saat pengembangan
-lokal. Header X-Forwarded-For hanya dipercaya bila
-NET_TOOL_TRUST_PROXY_HEADERS=1 atau aplikasi berjalan di Render
-(RENDER=true), karena di belakang reverse proxy alamat koneksi langsung
-adalah alamat proxy, bukan pengunjung.
+lokal. Header proxy hanya dipercaya bila NET_TOOL_TRUST_PROXY_HEADERS=1 atau
+aplikasi berjalan di Render (RENDER=true). CF-Connecting-IP diutamakan;
+fallback X-Forwarded-For memakai entri terakhir yang ditambahkan proxy
+tepercaya, bukan entri pertama yang bisa dipalsukan pengunjung.
+
+Konkurensi request eksternal juga dibatasi agar request lambat tidak
+menghabiskan threadpool: NET_TOOL_EXTERNAL_CONCURRENCY (default 8) dan
+NET_TOOL_HEAVY_CONCURRENCY (default 4). Isi 0 untuk menonaktifkan batas
+konkurensi kelompok tersebut.
 """
 
-import ipaddress
 import math
 import os
 import threading
@@ -22,6 +26,8 @@ from collections import deque
 
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import PlainTextResponse
+
+from client_ip import resolve_client_ip, trust_proxy_headers
 
 
 WINDOW_SECONDS = 60
@@ -65,11 +71,17 @@ class ExternalToolRateLimitMiddleware(BaseHTTPMiddleware):
         }
         self._requests = {}
         self._lock = threading.Lock()
-        self.trust_proxy_headers = (
-            os.getenv("NET_TOOL_TRUST_PROXY_HEADERS", "").strip().lower()
-            in {"1", "true", "yes"}
-            or os.getenv("RENDER", "").strip().lower() == "true"
-        )
+        self.trust_proxy_headers = trust_proxy_headers()
+        self.concurrency_limits = {
+            "external": _env_limit("NET_TOOL_EXTERNAL_CONCURRENCY", 8),
+            "heavy": _env_limit("NET_TOOL_HEAVY_CONCURRENCY", 4),
+        }
+        self._semaphores = {
+            group: (
+                threading.BoundedSemaphore(limit) if limit else None
+            )
+            for group, limit in self.concurrency_limits.items()
+        }
 
     def _group_for_path(self, path):
         if path in HEAVY_PATHS:
@@ -114,15 +126,13 @@ class ExternalToolRateLimitMiddleware(BaseHTTPMiddleware):
             return True, remaining, None
 
     def _client_ip(self, request):
-        if self.trust_proxy_headers:
-            forwarded_for = request.headers.get("x-forwarded-for", "")
-            for candidate in forwarded_for.split(","):
-                candidate = candidate.strip()
-                try:
-                    return str(ipaddress.ip_address(candidate))
-                except ValueError:
-                    continue
-        return request.client.host if request.client else "unknown"
+        remote_addr = request.client.host if request.client else None
+        ip, _source = resolve_client_ip(
+            getattr(request, "headers", {}),
+            remote_addr,
+            trusted=self.trust_proxy_headers,
+        )
+        return str(ip) if ip is not None else "unknown"
 
     async def dispatch(self, request, call_next):
         if request.method != "POST":
@@ -132,25 +142,39 @@ class ExternalToolRateLimitMiddleware(BaseHTTPMiddleware):
         if group is None:
             return await call_next(request)
 
-        client_ip = self._client_ip(request)
-        allowed, remaining, retry_after = self._check(
-            group, client_ip, time.monotonic()
-        )
-        limit = self.limits[group]
-
-        if not allowed:
+        semaphore = self._semaphores[group]
+        acquired = semaphore.acquire(blocking=False) if semaphore else True
+        if not acquired:
             return PlainTextResponse(
-                "Terlalu banyak request. Tunggu sebentar lalu coba lagi.",
-                status_code=429,
-                headers={
-                    "Retry-After": str(retry_after),
-                    "X-RateLimit-Limit": str(limit),
-                    "X-RateLimit-Remaining": "0",
-                },
+                "Server sedang menangani terlalu banyak request eksternal. "
+                "Tunggu sebentar lalu coba lagi.",
+                status_code=503,
+                headers={"Retry-After": "1"},
             )
 
-        response = await call_next(request)
-        if limit:
-            response.headers["X-RateLimit-Limit"] = str(limit)
-            response.headers["X-RateLimit-Remaining"] = str(remaining)
-        return response
+        try:
+            client_ip = self._client_ip(request)
+            allowed, remaining, retry_after = self._check(
+                group, client_ip, time.monotonic()
+            )
+            limit = self.limits[group]
+
+            if not allowed:
+                return PlainTextResponse(
+                    "Terlalu banyak request. Tunggu sebentar lalu coba lagi.",
+                    status_code=429,
+                    headers={
+                        "Retry-After": str(retry_after),
+                        "X-RateLimit-Limit": str(limit),
+                        "X-RateLimit-Remaining": "0",
+                    },
+                )
+
+            response = await call_next(request)
+            if limit:
+                response.headers["X-RateLimit-Limit"] = str(limit)
+                response.headers["X-RateLimit-Remaining"] = str(remaining)
+            return response
+        finally:
+            if semaphore:
+                semaphore.release()

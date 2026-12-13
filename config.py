@@ -3,90 +3,195 @@
 # Fungsi: Baca meta.py semua tool, kumpulin jadi sidebar, bikin breadcrumb Tool > IP > NAMA
 # Konsep: GROUP = grup gede misal Tool, PARENT = induk misal IP, NAMA = anak misal Konverter IP
 # Breadcrumb: Tulisan di atas kotak, misal Tool > IP > Konverter IP. Diambil dari meta.py tool yang lagi dibuka.
-# Fix: Sidebar dikelompokin GROUP lalu PARENT, jadi IP muncul di sidebar. Breadcrumb dicari pakai URL + fallback nama file, jadi URL lama /konverter-ip tetap ketemu.
-# Kalau error: 1 tool error di-skip doang, tool lain tetap jalan.
+# Kalau error: Startup gagal dengan pesan jelas; tool rusak tidak lagi hilang diam-diam.
 from pathlib import Path
 import importlib
-import traceback
 from functools import lru_cache
+
+from fastapi import APIRouter
+from fastapi.templating import Jinja2Templates
+
+
+PROJECT_ROOT = Path(__file__).resolve().parent
+TOOLS_DIR = PROJECT_ROOT / "tools"
+TEMPLATES_DIR = PROJECT_ROOT / "templates"
+STATIC_DIR = PROJECT_ROOT / "static"
+
+
+def tool_templates(router_file):
+    """Template tool + base, selalu relatif ke file router/root project."""
+    tool_dir = Path(router_file).resolve().parent
+    return Jinja2Templates(directory=[str(tool_dir), str(TEMPLATES_DIR)])
+
+
+def _validate_metadata(meta_mod, tool_dir):
+    required = ("NAMA", "URL", "GROUP", "PARENT", "ICON", "ORDER")
+    missing = [name for name in required if not hasattr(meta_mod, name)]
+    if missing:
+        raise ValueError(
+            f"Metadata {tool_dir} tidak lengkap: {', '.join(missing)}"
+        )
+
+    nama = meta_mod.NAMA
+    url = meta_mod.URL
+    group = meta_mod.GROUP
+    parent = meta_mod.PARENT
+    icon = meta_mod.ICON
+    order = meta_mod.ORDER
+
+    for field, value in (
+        ("NAMA", nama),
+        ("URL", url),
+        ("GROUP", group),
+        ("PARENT", parent),
+        ("ICON", icon),
+    ):
+        if not isinstance(value, str):
+            raise ValueError(f"Metadata {field} {tool_dir} harus berupa teks.")
+    if not nama.strip() or not group.strip():
+        raise ValueError(f"Metadata NAMA/GROUP {tool_dir} tidak boleh kosong.")
+    if isinstance(order, bool) or not isinstance(order, int):
+        raise ValueError(f"Metadata ORDER {tool_dir} harus berupa bilangan bulat.")
+
+    slug = url.rstrip("/").rsplit("/", 1)[-1].replace("-", "_")
+    if (
+        not url.startswith("/")
+        or url == "/"
+        or url.endswith("/")
+        or "?" in url
+        or "#" in url
+        or slug != tool_dir.name
+    ):
+        raise ValueError(
+            f"URL {url!r} harus berakhir dengan slug folder {tool_dir.name!r}"
+        )
+
+    return {
+        "nama": nama,
+        "url": url,
+        "group": group,
+        "parent": parent,
+        "icon": icon or "📦",
+        "order": order,
+        "folder": str(tool_dir.relative_to(PROJECT_ROOT)),
+        "file": tool_dir.name + ".html",
+    }
+
+
+def _validate_router(router_mod, tool_dir, url):
+    router = getattr(router_mod, "router", None)
+    if not isinstance(router, APIRouter):
+        raise ValueError(f"Router {tool_dir} tidak mempunyai APIRouter bernama router.")
+
+    get_paths = {
+        route.path
+        for route in router.routes
+        if "GET" in (getattr(route, "methods", None) or set())
+    }
+    if url not in get_paths:
+        raise ValueError(
+            f"Route GET {url} tidak terdaftar di router {tool_dir}."
+        )
+    return router
 
 
 @lru_cache(maxsize=1)
 def scan_tools():
+    if not TOOLS_DIR.is_dir():
+        raise RuntimeError(f"Folder tool tidak ditemukan: {TOOLS_DIR}")
+
     groups = {}
     routers = []
-    for router_path in sorted(Path("tools").rglob("router.py")):
+    seen_urls = {}
+
+    for router_path in sorted(TOOLS_DIR.rglob("router.py")):
         tool_dir = router_path.parent
         meta_path = tool_dir / "meta.py"
         if not meta_path.exists():
-            print(f"SKIP {tool_dir} - nggak ada meta.py")
-            continue
+            raise RuntimeError(f"Tool {tool_dir} tidak mempunyai meta.py.")
+
+        relative_parts = tool_dir.relative_to(PROJECT_ROOT).parts
+        module_prefix = ".".join(relative_parts)
         try:
-            meta_mod = importlib.import_module(f"{'.'.join(tool_dir.parts)}.meta")
-            router_mod = importlib.import_module(f"{'.'.join(tool_dir.parts)}.router")
-            url = getattr(meta_mod, "URL", f"/{tool_dir.name}")
-            slug = url.rstrip("/").rsplit("/", 1)[-1].replace("-", "_")
-            if not url.startswith("/") or url.endswith("/") or slug != tool_dir.name:
-                raise ValueError(
-                    f"URL {url!r} harus berakhir dengan slug folder {tool_dir.name!r}"
-                )
-            info = {
-                "nama": getattr(meta_mod, "NAMA", tool_dir.name),
-                "url": url,
-                "group": getattr(meta_mod, "GROUP", "Lainnya"),
-                "parent": getattr(meta_mod, "PARENT", ""),
-                "icon": getattr(meta_mod, "ICON", "📦"),
-                "order": getattr(meta_mod, "ORDER", 99),
-                "folder": str(tool_dir),
-                "file": tool_dir.name + ".html",
-            }
-            groups.setdefault(info["group"], []).append(info)
-            routers.append(router_mod.router)
-            print(f"OK {info['group']} / {info['parent']} / {info['nama']} jalan")
-        except Exception as e:
-            print(f"SKIP {tool_dir} - error: {e}")
-            traceback.print_exc()
-            continue
+            meta_mod = importlib.import_module(f"{module_prefix}.meta")
+            router_mod = importlib.import_module(f"{module_prefix}.router")
+            info = _validate_metadata(meta_mod, tool_dir)
+            router = _validate_router(router_mod, tool_dir, info["url"])
+        except Exception as error:
+            raise RuntimeError(
+                f"Gagal memuat tool {tool_dir.relative_to(PROJECT_ROOT)}: {error}"
+            ) from error
+
+        if info["url"] in seen_urls:
+            raise RuntimeError(
+                f"URL tool duplikat {info['url']}: "
+                f"{seen_urls[info['url']]} dan {info['folder']}"
+            )
+        seen_urls[info["url"]] = info["folder"]
+
+        # Sidebar baru diisi setelah metadata dan router terbukti valid,
+        # sehingga tidak ada link ke route yang gagal terdaftar.
+        groups.setdefault(info["group"], []).append(info)
+        routers.append(router)
+
+    if not routers:
+        raise RuntimeError(f"Tidak ada tool yang ditemukan di {TOOLS_DIR}.")
+
     sidebar = []
     for group_name in sorted(groups.keys()):
         items = sorted(groups[group_name], key=lambda x: (x["order"], x["nama"]))
-        # Kelompokin per PARENT di dalam GROUP, biar IP muncul di sidebar
         parents = {}
-        for it in items:
-            parents.setdefault(it.get("parent") or "", []).append(it)
-        # Urutan parent: IP dulu, sisanya abjad
+        for item in items:
+            parents.setdefault(item.get("parent") or "", []).append(item)
         parent_list = []
-        for parent_name in sorted(parents.keys(), key=lambda p: (0 if p == "IP" else 1, p)):
+        for parent_name in sorted(
+            parents.keys(), key=lambda p: (0 if p == "IP" else 1, p)
+        ):
             parent_list.append({"parent": parent_name, "menus": parents[parent_name]})
         sidebar.append({"grup": group_name, "parents": parent_list, "menus": items})
     return sidebar, routers
+
+
 def get_sidebar():
     sidebar, _ = scan_tools()
     return sidebar
+
+
 def render(request, templates, nama_file, context=None):
     if context is None:
         context = {}
     sidebar = get_sidebar()
     context["request"] = request
     context["sidebar"] = sidebar
-    # Bikin breadcrumb: cari pakai URL dulu, kalau tidak ketemu cari pakai nama file (buat URL lama /konverter-ip)
     breadcrumb = "Tool"
     path_saat_ini = request.url.path
     found = None
-    for g in sidebar:
-        for item in g["menus"]:
+    for group in sidebar:
+        for item in group["menus"]:
             if item.get("url") == path_saat_ini:
                 found = item
                 break
         if found:
             break
     if not found:
-        # Fallback: nama_file misal konverter_ip.html, cari yang folder-nya mirip
         base = nama_file.replace(".html", "").replace("_", "").replace("-", "").lower()
-        for g in sidebar:
-            for item in g["menus"]:
-                folder_base = item.get("folder", "").replace("/", "").replace("_", "").replace("-", "").lower()
-                url_base = item.get("url", "").replace("/", "").replace("_", "").replace("-", "").lower()
+        for group in sidebar:
+            for item in group["menus"]:
+                folder_base = (
+                    item.get("folder", "")
+                    .replace("/", "")
+                    .replace("\\", "")
+                    .replace("_", "")
+                    .replace("-", "")
+                    .lower()
+                )
+                url_base = (
+                    item.get("url", "")
+                    .replace("/", "")
+                    .replace("_", "")
+                    .replace("-", "")
+                    .lower()
+                )
                 if base in folder_base or base in url_base or url_base in base:
                     found = item
                     break

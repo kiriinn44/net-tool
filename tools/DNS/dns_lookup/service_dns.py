@@ -6,6 +6,9 @@ import json
 import re
 import socket
 import struct
+import time
+
+from external_limits import Deadline, DeadlineExceeded, read_response_limited
 
 
 # Endpoint DoH dihubungi langsung ke IP bootstrap agar hostname resolver
@@ -60,6 +63,8 @@ DOH_URLS = tuple(
     for resolver in DOH_RESOLVERS
 )
 DOH_TIMEOUT_SECONDS = 8
+DOH_DEADLINE_SECONDS = 12
+MAX_DOH_RESPONSE_BYTES = 256 * 1024
 
 
 RECORD_TYPES = {
@@ -119,18 +124,24 @@ def _normalisasi_nama(target):
     return nama
 
 
-def _request_doh(resolver, params, accept):
+def _request_doh(resolver, params, accept, deadline=None):
     """Request DoH direct ke IP bootstrap, tanpa proxy dan DNS sistem."""
     last_error = None
     for bootstrap_ip in resolver["bootstrap_ips"]:
+        timeout = (
+            deadline.timeout(DOH_TIMEOUT_SECONDS)
+            if deadline is not None
+            else DOH_TIMEOUT_SECONDS
+        )
         try:
             with httpx.Client(
                 http2=resolver["http2"],
-                timeout=DOH_TIMEOUT_SECONDS,
+                timeout=timeout,
                 trust_env=False,
                 proxy=None,
             ) as client:
-                response = client.get(
+                with client.stream(
+                    "GET",
                     f"https://{bootstrap_ip}{resolver['path']}",
                     params=params,
                     headers={
@@ -138,19 +149,26 @@ def _request_doh(resolver, params, accept):
                         "Host": resolver["hostname"],
                     },
                     extensions={"sni_hostname": resolver["hostname"]},
-                )
-                response.raise_for_status()
-                return response.content
-        except httpx.HTTPError as error:
+                ) as response:
+                    response.raise_for_status()
+                    if deadline is not None:
+                        deadline.check()
+                    return read_response_limited(
+                        response, MAX_DOH_RESPONSE_BYTES
+                    )
+        except DeadlineExceeded:
+            raise
+        except (httpx.HTTPError, ValueError) as error:
             last_error = error
     raise last_error
 
 
-def _ambil_json_dns(resolver, query_name, query_type):
+def _ambil_json_dns(resolver, query_name, query_type, deadline=None):
     content = _request_doh(
         resolver,
         {"name": query_name, "type": query_type},
         "application/dns-json",
+        deadline=deadline,
     )
     return json.loads(content.decode("utf-8", "replace"))
 
@@ -283,13 +301,14 @@ def _parse_dns_wire_response(message):
     return {"Status": flags & 0x000F, "Answer": answers}
 
 
-def _ambil_dns_wire(resolver, query_name, query_type):
+def _ambil_dns_wire(resolver, query_name, query_type, deadline=None):
     message = _encode_dns_query(query_name, query_type)
     encoded_message = base64.urlsafe_b64encode(message).decode("ascii").rstrip("=")
     content = _request_doh(
         resolver,
         {"dns": encoded_message},
         "application/dns-message",
+        deadline=deadline,
     )
     return _parse_dns_wire_response(content)
 
@@ -319,12 +338,12 @@ def _parse_records(data, query_name):
     return data["Status"], records
 
 
-def _lookup_resolver(resolver, query_name, query_type):
+def _lookup_resolver(resolver, query_name, query_type, deadline=None):
     try:
         if resolver["format"] == "json":
-            data = _ambil_json_dns(resolver, query_name, query_type)
+            data = _ambil_json_dns(resolver, query_name, query_type, deadline=deadline)
         else:
-            data = _ambil_dns_wire(resolver, query_name, query_type)
+            data = _ambil_dns_wire(resolver, query_name, query_type, deadline=deadline)
         status_code, records = _parse_records(data, query_name)
         return {
             "resolver": resolver["name"],
@@ -351,16 +370,20 @@ def _lookup_resolver(resolver, query_name, query_type):
         }
 
 
-def lookup_via_direct_doh(query_name, query_type):
+def lookup_via_direct_doh(query_name, query_type, deadline=None):
     """Lookup satu record lewat DoH direct, Cloudflare lalu Google.
 
     Dipakai tool yang hanya butuh satu resolver agar tidak kembali ke DNS
     sistem/fake-IP. Hasil NXDOMAIN dianggap jawaban final; kegagalan
     transport dicoba ke resolver berikutnya.
     """
+    if deadline is None:
+        deadline = Deadline(DOH_DEADLINE_SECONDS)
     last_result = None
     for resolver in DOH_RESOLVERS[:2]:
-        result = _lookup_resolver(resolver, query_name, query_type)
+        result = _lookup_resolver(
+            resolver, query_name, query_type, deadline=deadline
+        )
         last_result = result
         if result["success"] or result["status"].startswith("NXDOMAIN"):
             return result
@@ -384,12 +407,13 @@ def lookup_dns_global(target, record_type):
         query_name = alamat_ip.reverse_pointer
         query_type = "PTR"
 
+    deadline = Deadline(DOH_DEADLINE_SECONDS)
     with concurrent.futures.ThreadPoolExecutor(
         max_workers=len(DOH_RESOLVERS)
     ) as executor:
         results = list(executor.map(
             lambda resolver: _lookup_resolver(
-                resolver, query_name, query_type
+                resolver, query_name, query_type, deadline=deadline
             ),
             DOH_RESOLVERS,
         ))
