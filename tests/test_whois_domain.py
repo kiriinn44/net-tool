@@ -122,6 +122,14 @@ class WhoisDomainTests(unittest.TestCase):
         self.assertEqual(result["ip_info"]["asn"], "AS64500")
         self.assertEqual(result["ip_info"]["organisasi"], "Example Organization")
         self.assertEqual(result["ip_info"]["nama_network"], "EXAMPLE-NET")
+        self.assertEqual(
+            result["rule_openclash"],
+            "DOMAIN-SUFFIX,example.com,PROXY",
+        )
+        self.assertEqual(
+            result["ip_info"]["rule_openclash_cidr"],
+            ["IP-CIDR,203.0.113.0/24,PROXY,no-resolve"],
+        )
 
     def test_ip_lookup_parses_asn_organization_location_and_ipv6_range(self):
         ip_data = {
@@ -157,6 +165,11 @@ class WhoisDomainTests(unittest.TestCase):
         self.assertEqual(result["negara"], "US")
         self.assertEqual(result["cidr"], "2001:db8::/112")
         self.assertEqual(result["jumlah_ip"], 65536)
+        self.assertEqual(
+            result["rule_openclash_cidr"],
+            ["IP-CIDR6,2001:db8::/112,PROXY,no-resolve"],
+        )
+        self.assertEqual(result["prefix_tunggal"], 128)
 
     def test_ip_lookup_uses_mocked_network_info_and_asn_rdap(self):
         responses = [
@@ -188,6 +201,28 @@ class WhoisDomainTests(unittest.TestCase):
         self.assertEqual(result["asn"], "-")
         self.assertIn("ASN unavailable", result["asn_error"])
 
+    def test_non_cidr_range_is_split_into_valid_openclash_rules(self):
+        result = service_whois.olah_hasil_rdap(
+            {
+                "startAddress": "57.155.0.1",
+                "endAddress": "57.155.0.6",
+                "name": "EXAMPLE-NET",
+                "entities": [],
+            },
+            "57.155.0.3",
+        )
+
+        self.assertEqual(result["cidr"], "57.155.0.1 - 57.155.0.6")
+        self.assertEqual(
+            result["rule_openclash_cidr"],
+            [
+                "IP-CIDR,57.155.0.1/32,PROXY,no-resolve",
+                "IP-CIDR,57.155.0.2/31,PROXY,no-resolve",
+                "IP-CIDR,57.155.0.4/31,PROXY,no-resolve",
+                "IP-CIDR,57.155.0.6/32,PROXY,no-resolve",
+            ],
+        )
+
     def test_ip_route_displays_related_network_details(self):
         result = {
             "tipe": "IP",
@@ -204,6 +239,10 @@ class WhoisDomainTests(unittest.TestCase):
             "status": "active",
             "abuse": "-",
             "rule_openclash": "IP-CIDR,192.0.2.0/24,PROXY,no-resolve",
+            "rule_openclash_cidr": [
+                "IP-CIDR,192.0.2.0/24,PROXY,no-resolve"
+            ],
+            "prefix_tunggal": 32,
         }
         with patch.object(whois_router, "cek_input", return_value=result):
             response = TestClient(app).post("/ip/whois", data={"target": "192.0.2.1"})
@@ -213,6 +252,44 @@ class WhoisDomainTests(unittest.TestCase):
         self.assertIn("AS64500", response.text)
         self.assertIn("Example Org", response.text)
         self.assertIn("Example City", response.text)
+
+    def test_domain_route_displays_domain_and_cidr_openclash_rules(self):
+        result = {
+            "tipe": "Domain",
+            "domain": "github.com",
+            "registrar": "Example Registrar",
+            "dibuat": "-",
+            "expired": "-",
+            "update_terakhir": "-",
+            "nameserver": "NS1.EXAMPLE.COM",
+            "status": "active",
+            "abuse": "-",
+            "rule_openclash": "DOMAIN-SUFFIX,github.com,PROXY",
+            "ip": "57.155.223.240",
+            "ip_info": {
+                "asn": "-",
+                "organisasi": "Example Org",
+                "lokasi": "-",
+                "cidr": "57.155.0.0/16",
+                "net_range": "57.155.0.0 - 57.155.255.255",
+                "nama_network": "cloud",
+                "owner": "Example Org",
+                "negara": "SG",
+                "rule_openclash_cidr": [
+                    "IP-CIDR,57.155.0.0/16,PROXY,no-resolve"
+                ],
+            },
+        }
+        with patch.object(whois_router, "cek_input", return_value=result):
+            response = TestClient(app).post(
+                "/ip/whois", data={"target": "github.com"}
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("DOMAIN-SUFFIX,github.com,PROXY", response.text)
+        self.assertIn(
+            "IP-CIDR,57.155.0.0/16,PROXY,no-resolve", response.text
+        )
 
     def test_domain_rdap_failure_does_not_fall_back_to_ip(self):
         with patch.object(

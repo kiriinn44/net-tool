@@ -39,8 +39,8 @@
 <p style="color:#cbd5e1; font-size:13px; margin-top:12px;">{{ hasil.asn_error }}</p>
 {% endif %}
 <h3 style="margin-top:20px;">Buat OpenClash (tinggal copy)</h3>
-<p style="background:#0b1220; color:white; padding:12px; border-radius:10px; font-family:monospace; word-break:break-all;">{{ hasil.rule_openclash }}</p>
-<p style="color:#cbd5e1; font-size:13px;">Artinya: semua IP di CIDR {{ hasil.cidr }} itu punya {{ hasil.owner }}. Kalau lu mau semua IP itu lewat PROXY, pakai baris di atas. Kalau mau cuma 1 IP doang, ganti CIDR-nya jadi {{ hasil.ip }}/32.</p>
+<p style="background:#0b1220; color:white; padding:12px; border-radius:10px; font-family:monospace; word-break:break-all;">{% for rule in hasil.rule_openclash_cidr %}{{ rule }}{% if not loop.last %}<br>{% endif %}{% endfor %}</p>
+<p style="color:#cbd5e1; font-size:13px;">Artinya: semua IP di CIDR {{ hasil.cidr }} itu punya {{ hasil.owner }}. Kalau lu mau semua IP itu lewat PROXY, pakai baris di atas. Kalau mau cuma 1 IP doang, ganti CIDR-nya jadi {{ hasil.ip }}/{{ hasil.prefix_tunggal }}.</p>
 {% endif %}
 
 {% if hasil and hasil.tipe == 'Domain' %}
@@ -56,7 +56,7 @@
   <tr><td>Abuse / Laporan</td><td>{{ hasil.abuse }}</td></tr>
 </table>
 <h3 style="margin-top:20px;">Buat OpenClash</h3>
-<p style="background:#0b1220; color:white; padding:12px; border-radius:10px; font-family:monospace; word-break:break-all;">{{ hasil.rule_openclash }}</p>
+<p style="background:#0b1220; color:white; padding:12px; border-radius:10px; font-family:monospace; word-break:break-all;">{{ hasil.rule_openclash }}{% if hasil.ip_info and hasil.ip_info.rule_openclash_cidr %}{% for rule in hasil.ip_info.rule_openclash_cidr %}<br>{{ rule }}{% endfor %}{% endif %}</p>
 {% if hasil.ip_info %}
 <h3 style="margin-top:20px;">Informasi IP Terkait</h3>
 <p>IP hasil DNS: <b>{{ hasil.ip }}</b></p>
