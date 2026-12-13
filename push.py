@@ -47,7 +47,7 @@ def main():
     perintah_git = [
         ["git", "add", "."],
         ["git", "commit", "-m", pesan],
-        ["git", "pull", "origin", "main"],
+        ["git", "pull", "--rebase", "origin", "main"],
         ["git", "push", "-u", "origin", "main"],
     ]
     for perintah in perintah_git:
