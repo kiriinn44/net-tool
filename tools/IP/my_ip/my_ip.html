@@ -1,6 +1,6 @@
 <!-- KTP my_ip.html | Tampilan My Public IP | tools/IP/my_ip/my_ip.html -->
 <!-- File apa: Halaman untuk melihat IP koneksi pengguna. -->
-<!-- Fungsi: Menampilkan alamat IP, versi, klasifikasi, dan sumber deteksi. -->
+<!-- Fungsi: Menampilkan alamat IP, negara, versi, klasifikasi, dan sumber deteksi. -->
 <!-- Route: Dirender oleh GET /ip/my-ip dari router.py. -->
 <!-- Konsep: Template ini mengisi block content dari base.html. -->
 <!-- Kalau error: Tampilkan pesan bila alamat tidak berhasil dideteksi. -->
@@ -14,6 +14,7 @@
 {% if hasil %}
 <table class="result-table">
     <tr><td>Alamat IP</td><td>{{ hasil.ip }}</td></tr>
+    <tr><td>Negara</td><td>{{ hasil.negara }}</td></tr>
     <tr><td>Versi</td><td>{{ hasil.versi }}</td></tr>
     <tr><td>Klasifikasi</td><td>{{ hasil.jenis }}</td></tr>
     <tr><td>Sumber deteksi</td><td>{{ hasil.sumber }}</td></tr>
