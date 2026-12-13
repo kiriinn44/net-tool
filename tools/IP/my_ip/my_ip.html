@@ -1,6 +1,6 @@
 <!-- KTP my_ip.html | Tampilan My Public IP | tools/IP/my_ip/my_ip.html -->
 <!-- File apa: Halaman untuk melihat IP koneksi pengguna. -->
-<!-- Fungsi: Menampilkan alamat IP, negara, versi, klasifikasi, dan sumber deteksi. -->
+<!-- Fungsi: Menampilkan alamat IP, ISP, layanan, kota, region, negara, ASN, versi, klasifikasi, dan sumber deteksi. -->
 <!-- Route: Dirender oleh GET /ip/my-ip dari router.py. -->
 <!-- Konsep: Template ini mengisi block content dari base.html. -->
 <!-- Kalau error: Tampilkan pesan bila alamat tidak berhasil dideteksi. -->
@@ -14,11 +14,17 @@
 {% if hasil %}
 <table class="result-table">
     <tr><td>Alamat IP</td><td>{{ hasil.ip }}</td></tr>
+    <tr><td>ISP</td><td>{{ hasil.isp }}</td></tr>
+    <tr><td>Layanan</td><td>{{ hasil.layanan }}</td></tr>
+    <tr><td>Kota</td><td>{{ hasil.kota }}</td></tr>
+    <tr><td>Region</td><td>{{ hasil.region }}</td></tr>
     <tr><td>Negara</td><td>{{ hasil.negara }}</td></tr>
+    <tr><td>ASN</td><td>{{ hasil.asn }}</td></tr>
     <tr><td>Versi</td><td>{{ hasil.versi }}</td></tr>
     <tr><td>Klasifikasi</td><td>{{ hasil.jenis }}</td></tr>
     <tr><td>Sumber deteksi</td><td>{{ hasil.sumber }}</td></tr>
 </table>
+<p><small>Lokasi adalah perkiraan database IP dan bisa berbeda dari lokasi fisik. Detail ISP/lokasi diambil dari FreeIPAPI; IP publik dikirim ke layanan itu saat lookup.</small></p>
 {% else %}
 <p style="color:#b91c1c;">IP tidak terdeteksi. Periksa header X-Forwarded-For atau remote address server.</p>
 {% endif %}

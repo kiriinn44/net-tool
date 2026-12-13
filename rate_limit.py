@@ -38,6 +38,7 @@ EXTERNAL_PATHS = {
     "/dns/dns-propagation",
     "/dns/reverse-dns",
     "/dns/dns-leak/id",
+    "/ip/my-ip",
     "/ip/whois",
 }
 
@@ -135,7 +136,11 @@ class ExternalToolRateLimitMiddleware(BaseHTTPMiddleware):
         return str(ip) if ip is not None else "unknown"
 
     async def dispatch(self, request, call_next):
-        if request.method != "POST":
+        # My Public IP adalah GET, tetapi lookup ASN-nya memicu request
+        # eksternal sehingga tetap masuk kelompok external.
+        if request.method != "POST" and not (
+            request.method == "GET" and request.url.path == "/ip/my-ip"
+        ):
             return await call_next(request)
 
         group = self._group_for_path(request.url.path)
