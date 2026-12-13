@@ -1,5 +1,5 @@
 <!-- KTP cek_ip.html | Tampilan tool Cek IP | tools/IP/cek_ip/cek_ip.html -->
-<!-- File apa: Halaman untuk mengecek kategori dan kelas alamat IP. -->
+<!-- File apa: Halaman untuk mengecek kategori, kelas, ISP, lokasi, dan ASN alamat IP. -->
 <!-- Fungsi: Menampilkan form input dan hasil analisis dari service.py. -->
 <!-- Route: Dirender oleh GET/POST /ip/cek-ip dari router.py. -->
 <!-- Konsep: Template ini mengisi block content dari base.html. -->
@@ -9,7 +9,7 @@
 {% extends "base.html" %}
 {% block content %}
 <h1>Cek IP</h1>
-<p>Cek IP Private/Public dan kelas alamat IPv4. IPv6 tidak memakai kelas A-E.</p>
+<p>Cek klasifikasi, ISP, layanan, lokasi, negara, dan ASN alamat IP. IPv6 tidak memakai kelas A-E.</p>
 
 <form method="POST">
   <div class="ip-form-grid">
@@ -28,6 +28,12 @@
 {% if hasil %}
 <table class="result-table">
     <tr><td>Alamat IP</td><td>{{ hasil.ip }}</td></tr>
+    <tr><td>ISP</td><td>{{ hasil.isp }}</td></tr>
+    <tr><td>Layanan</td><td>{{ hasil.layanan }}</td></tr>
+    <tr><td>Kota</td><td>{{ hasil.kota }}</td></tr>
+    <tr><td>Region</td><td>{{ hasil.region }}</td></tr>
+    <tr><td>Negara</td><td>{{ hasil.negara }}</td></tr>
+    <tr><td>ASN</td><td>{{ hasil.asn }}</td></tr>
     <tr><td>Versi</td><td>{{ hasil.versi }}</td></tr>
     <tr><td>Kategori</td><td>{{ hasil.jenis }}</td></tr>
     <tr><td>Kelas IP</td><td>{{ hasil.kelas }}</td></tr>
@@ -36,5 +42,6 @@
     <tr><td>Link-local</td><td>{{ hasil.link_local }}</td></tr>
     <tr><td>Multicast</td><td>{{ hasil.multicast }}</td></tr>
 </table>
+<p><small>Lokasi adalah perkiraan database IP dan bisa berbeda dari lokasi fisik. Detail ISP/lokasi IP global diambil dari FreeIPAPI; IP non-global tidak dikirim ke layanan itu.</small></p>
 {% endif %}
 {% endblock %}

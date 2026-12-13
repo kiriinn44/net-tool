@@ -1,12 +1,16 @@
 # KTP service.py | Rumus Cek IP | tools/IP/cek_ip/service.py
-# File apa: Analisis alamat IP IPv4/IPv6 secara offline.
-# Fungsi: Menentukan kategori Public/Private/Khusus dan kelas IPv4.
+# File apa: Analisis alamat IP IPv4/IPv6.
+# Fungsi: Menentukan kategori Public/Private/Khusus, kelas IPv4, serta
+#         ISP, layanan, kota, region, negara, dan ASN untuk IP global.
 # Route: Dipanggil router.py pada POST /ip/cek-ip.
-# Konsep: Menggunakan ipaddress bawaan Python; tidak menghubungi internet.
+# Konsep: Klasifikasi memakai ipaddress bawaan Python; detail IP global
+#         memakai lookup yang sama dengan My Public IP.
 # Kalau error: ValueError diteruskan ke router.py untuk ditampilkan.
 # Kapan edit: Ubah klasifikasi alamat IP di sini.
 # File berhubungan: router.py, cek_ip.html, meta.py.
 import ipaddress
+
+from tools.IP.my_ip.service import detail_ip_dari_provider
 
 PRIVATE_NETWORKS = (
     ipaddress.ip_network("10.0.0.0/8"),
@@ -32,7 +36,7 @@ def kelas_ipv4(ip):
     return "E"
 
 
-def cek_ip(teks: str):
+def cek_ip(teks: str, detail_lookup=None):
     try:
         ip = ipaddress.ip_address(teks.strip())
     except ValueError as e:
@@ -46,7 +50,7 @@ def cek_ip(teks: str):
     else:
         jenis = "Khusus / non-global"
 
-    return {
+    hasil = {
         "ip": str(ip),
         "versi": f"IPv{ip.version}",
         "jenis": jenis,
@@ -56,3 +60,22 @@ def cek_ip(teks: str):
         "link_local": "Ya" if ip.is_link_local else "Tidak",
         "multicast": "Ya" if ip.is_multicast else "Tidak",
     }
+
+    if ip.is_global:
+        detail = (detail_lookup or detail_ip_dari_provider)(ip)
+        hasil.update(detail)
+        hasil["negara"] = hasil.pop("negara_provider", "Tidak diketahui")
+    else:
+        tidak_berlaku = "Tidak berlaku (IP non-global)"
+        hasil.update(
+            {
+                "isp": tidak_berlaku,
+                "layanan": tidak_berlaku,
+                "kota": tidak_berlaku,
+                "region": tidak_berlaku,
+                "negara": tidak_berlaku,
+                "asn": tidak_berlaku,
+            }
+        )
+
+    return hasil
