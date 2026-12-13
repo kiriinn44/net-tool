@@ -2,6 +2,7 @@ import concurrent.futures
 import ipaddress
 import re
 
+from external_limits import Deadline
 from tools.DNS.dns_lookup.service_dns import lookup_via_direct_doh
 
 
@@ -38,6 +39,7 @@ COMMON_SUBDOMAINS = (
     "api-v1",
 )
 MAX_WORKERS = 5
+SUBDOMAIN_DEADLINE_SECONDS = 20
 
 
 def _normalize_domain(target):
@@ -67,8 +69,10 @@ def _normalize_domain(target):
     raise ValueError("Masukkan nama domain, bukan alamat IP.")
 
 
-def _lookup_a_record(name):
-    result = lookup_via_direct_doh(name, "A")
+def _lookup_a_record(name, deadline=None):
+    if deadline is not None and deadline.remaining() <= 0:
+        return []
+    result = lookup_via_direct_doh(name, "A", deadline=deadline)
     addresses = []
     for record in result["records"]:
         if record.get("type") != "A":
@@ -89,8 +93,12 @@ def find_subdomains(target):
     domain = _normalize_domain(target)
     names = [f"{label}.{domain}" for label in COMMON_SUBDOMAINS]
 
+    deadline = Deadline(SUBDOMAIN_DEADLINE_SECONDS)
     with concurrent.futures.ThreadPoolExecutor(max_workers=MAX_WORKERS) as executor:
-        answers = list(executor.map(_lookup_a_record, names))
+        answers = list(executor.map(
+            lambda name: _lookup_a_record(name, deadline=deadline),
+            names,
+        ))
 
     found = [
         {

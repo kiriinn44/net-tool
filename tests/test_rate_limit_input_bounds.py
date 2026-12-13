@@ -96,7 +96,7 @@ class RateLimitTests(unittest.TestCase):
         self.assertEqual(middleware._client_ip(request), "10.0.0.1")
 
         middleware.trust_proxy_headers = True
-        self.assertEqual(middleware._client_ip(request), "203.0.113.9")
+        self.assertEqual(middleware._client_ip(request), "10.0.0.1")
 
     def test_limits_can_be_configured_or_disabled_by_environment(self):
         with patch.dict(

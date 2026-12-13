@@ -10,15 +10,14 @@
 # Import: APIRouter = bikin router, Request = request browser, Form = ambil data dari form HTML
 # Jinja2Templates = buat cari file HTML, hitung_subnet = rumus dari service.py, render = dari config.py biar sidebar otomatis
 from fastapi import APIRouter, Request, Form
-from fastapi.templating import Jinja2Templates
 from .service import hitung_subnet
 from .meta import URL
-from config import render
+from config import render, tool_templates
 
 # router: Wadah route Subnet. Nanti didaftarin ke main.py lewat scan_tools di config.py
 router = APIRouter()
 # templates: Kasih tau HTML Subnet ada di mana. Cari dulu di tools/IP/subnet, kalau tidak ketemu cari di templates
-templates = Jinja2Templates(directory=["tools/IP/subnet", "templates"])
+templates = tool_templates(__file__)
 
 # Route 1: GET /subnet = Buka halaman Subnet pertama kali, form masih kosong, hasil None
 @router.get(URL)

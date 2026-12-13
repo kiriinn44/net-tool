@@ -1,12 +1,11 @@
 from fastapi import APIRouter, Form, Request
-from fastapi.templating import Jinja2Templates
 
-from config import render
+from config import render, tool_templates
 from .meta import URL
 from .service_proxy_checker import cek_proxy
 
 router = APIRouter()
-templates = Jinja2Templates(directory=["tools/proxy/proxy_checker", "templates"])
+templates = tool_templates(__file__)
 PROTO_OPTIONS = ("http", "https", "socks4", "socks5")
 
 @router.get(URL)

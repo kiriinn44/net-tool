@@ -1,36 +1,25 @@
 # KTP service.py | Deteksi My Public IP | tools/IP/my_ip/service.py
 # File apa: Mengambil dan mengklasifikasikan alamat koneksi pengguna.
-# Fungsi: Membaca X-Forwarded-For atau remote address, lalu menentukan versi dan jenis IP.
+# Fungsi: Memakai helper identitas bersama; header proxy hanya dipercaya
+#         bila deployment mengaktifkan trust proxy headers/Render.
 # Route: Dipanggil router.py pada GET /ip/my-ip.
 # Konsep: Tidak melakukan request keluar; klasifikasi memakai ipaddress.
-# Kalau error: Mengembalikan None jika header dan remote address tidak valid.
+# Kalau error: Mengembalikan None jika header tepercaya dan remote address
+#              tidak valid.
 # Kapan edit: Ubah aturan pemilihan alamat atau klasifikasinya.
-# File berhubungan: router.py, my_ip.html, meta.py.
-import ipaddress
+# File berhubungan: router.py, my_ip.html, meta.py, client_ip.py.
+from client_ip import resolve_client_ip
 
 
-def _parse_alamat(teks):
-    if not teks:
-        return None
-    try:
-        return ipaddress.ip_address(teks.strip())
-    except ValueError:
-        return None
+def deteksi_ip_pengguna(headers, remote_addr, trusted=None):
+    """Deteksi IP dari headers request dan remote address.
 
-
-def deteksi_ip_pengguna(x_forwarded_for, remote_addr):
-    remote_ip = _parse_alamat(remote_addr)
-    if remote_ip and remote_ip.is_global:
-        return remote_ip, "Remote address"
-
-    for alamat in (x_forwarded_for or "").split(","):
-        forwarded_ip = _parse_alamat(alamat)
-        if forwarded_ip:
-            return forwarded_ip, "X-Forwarded-For"
-
-    if remote_ip:
-        return remote_ip, "Remote address"
-    return None, None
+    `headers` adalah mapping header request. Untuk kompatibilitas pemanggil
+    lama, string diperlakukan sebagai nilai X-Forwarded-For.
+    """
+    if isinstance(headers, str) or headers is None:
+        headers = {"x-forwarded-for": headers or ""}
+    return resolve_client_ip(headers, remote_addr, trusted=trusted)
 
 
 def klasifikasi_ip(ip):
@@ -48,8 +37,8 @@ def klasifikasi_ip(ip):
     }
 
 
-def info_ip_pengguna(x_forwarded_for, remote_addr):
-    ip, sumber = deteksi_ip_pengguna(x_forwarded_for, remote_addr)
+def info_ip_pengguna(headers, remote_addr, trusted=None):
+    ip, sumber = deteksi_ip_pengguna(headers, remote_addr, trusted=trusted)
     if ip is None:
         return None
 

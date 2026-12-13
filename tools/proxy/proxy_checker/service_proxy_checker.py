@@ -12,8 +12,14 @@ import urllib.parse
 from python_socks import ProxyType
 from python_socks.sync import Proxy as PySocksSyncProxy
 
+from external_limits import Deadline, DeadlineExceeded
+from tools.DNS.dns_lookup.service_dns import lookup_via_direct_doh
+
 
 MAX_RESPONSE_BYTES = 64 * 1024
+MAX_PROXY_IPS = 4
+PROXY_DEADLINE_SECONDS = 20
+MAX_CNAME_HOPS = 3
 ALLOW_PRIVATE_PROXY_ENV = "NET_TOOL_ALLOW_PRIVATE_PROXY"
 
 
@@ -33,12 +39,79 @@ def _allow_private_proxy() -> bool:
     }
 
 
-def _validate_proxy_host(host: str, port: int) -> tuple[str, ...]:
+def _resolve_proxy_hostname(host: str, deadline: Deadline):
+    """Resolve A/AAAA hostname proxy lewat DoH direct, bukan DNS sistem.
+
+    Ini menghindari fake-IP OpenClash. CNAME diikuti terbatas; setiap nama
+    tujuan tetap di-query lewat DoH dan semua IP hasil akhirnya divalidasi
+    oleh pemanggil sebelum dipakai untuk koneksi.
+    """
+    try:
+        current = host.encode("idna").decode("ascii").lower().rstrip(".")
+    except UnicodeError as error:
+        raise ValueError("Hostname proxy tidak valid.") from error
+
+    seen_names = set()
+    for _hop in range(MAX_CNAME_HOPS + 1):
+        if current in seen_names:
+            raise ValueError("Hostname proxy mempunyai rantai CNAME melingkar.")
+        seen_names.add(current)
+
+        addresses = []
+        cname_target = None
+        errors = []
+        for record_type in ("A", "AAAA"):
+            deadline.check()
+            result = lookup_via_direct_doh(
+                current, record_type, deadline=deadline
+            )
+            if not result.get("success"):
+                errors.append(str(result.get("status", "query gagal")))
+                continue
+            for record in result.get("records", []):
+                record_type_found = record.get("type")
+                data = str(record.get("data", "")).strip()
+                if record_type_found == record_type and data:
+                    try:
+                        address = ipaddress.ip_address(data.split("%", 1)[0])
+                    except ValueError:
+                        continue
+                    if address not in addresses:
+                        addresses.append(address)
+                elif record_type_found == "CNAME" and data:
+                    cname_target = data.rstrip(".")
+
+        if addresses:
+            return addresses
+        if cname_target:
+            try:
+                current = (
+                    cname_target.encode("idna").decode("ascii").lower().rstrip(".")
+                )
+            except UnicodeError as error:
+                raise ValueError("Target CNAME hostname proxy tidak valid.") from error
+            continue
+
+        detail = errors[-1] if errors else "tidak ada record A/AAAA"
+        raise ValueError(
+            "Hostname proxy tidak bisa di-resolve lewat DoH direct: "
+            f"{detail}"
+        )
+
+    raise ValueError("Rantai CNAME hostname proxy terlalu panjang.")
+
+
+def _validate_proxy_host(
+    host: str, port: int, deadline: Deadline | None = None
+) -> tuple[str, ...]:
     """Blokir proxy non-global agar server publik tidak dipakai menjangkau LAN.
 
     Mode lokal dapat mengizinkan proxy private secara eksplisit lewat
-    NET_TOOL_ALLOW_PRIVATE_PROXY=1.
+    NET_TOOL_ALLOW_PRIVATE_PROXY=1. Hostname publik di-resolve lewat DoH
+    direct agar tidak kena fake-IP OpenClash/DNS sistem.
     """
+    if deadline is None:
+        deadline = Deadline(PROXY_DEADLINE_SECONDS)
     try:
         alamat = ipaddress.ip_address(host)
     except ValueError:
@@ -57,20 +130,7 @@ def _validate_proxy_host(host: str, port: int) -> tuple[str, ...]:
     ) and not _allow_private_proxy():
         raise ValueError("Proxy localhost diblokir demi keamanan.")
 
-    try:
-        hasil_dns = socket.getaddrinfo(
-            host.encode("idna").decode("ascii"),
-            port,
-            proto=socket.IPPROTO_TCP,
-        )
-    except (UnicodeError, socket.gaierror) as error:
-        raise ValueError("Hostname proxy tidak bisa di-resolve.") from error
-
-    alamat_hasil = []
-    for item in hasil_dns:
-        alamat = ipaddress.ip_address(item[4][0].split("%", 1)[0])
-        if alamat not in alamat_hasil:
-            alamat_hasil.append(alamat)
+    alamat_hasil = _resolve_proxy_hostname(host, deadline)
     if not alamat_hasil or (
         not _allow_private_proxy()
         and any(not alamat.is_global for alamat in alamat_hasil)
@@ -79,13 +139,14 @@ def _validate_proxy_host(host: str, port: int) -> tuple[str, ...]:
             "Hostname proxy mengarah ke alamat private, loopback, link-local, "
             "atau reserved sehingga diblokir demi keamanan."
         )
-    # IP hasil resolusi inilah yang dipakai untuk koneksi. Hostname tidak
+    # IP hasil DoH inilah yang dipakai untuk koneksi. Hostname tidak
     # di-resolve ulang oleh HTTP client, sehingga DNS rebinding/TOCTOU
     # tidak bisa mengganti tujuan ke alamat private setelah validasi.
-    return tuple(str(alamat) for alamat in alamat_hasil)
+    return tuple(str(alamat) for alamat in alamat_hasil[:MAX_PROXY_IPS])
 
-
-def _parse_proxy_address(proxy_url: str, proto: str) -> tuple[str, int, tuple[str, ...]]:
+def _parse_proxy_address(
+    proxy_url: str, proto: str, deadline: Deadline | None = None
+) -> tuple[str, int, tuple[str, ...]]:
     alamat = proxy_url.strip()
     alamat = re.sub(r"^[a-zA-Z][a-zA-Z0-9+.-]*://", "", alamat)
 
@@ -120,7 +181,7 @@ def _parse_proxy_address(proxy_url: str, proto: str) -> tuple[str, int, tuple[st
     ):
         raise ValueError("Format hostname proxy tidak valid.")
 
-    validated_ips = _validate_proxy_host(host, port)
+    validated_ips = _validate_proxy_host(host, port, deadline=deadline)
     return host, port, validated_ips
 
 
@@ -175,9 +236,11 @@ def _decode_chunked(body: bytes) -> bytes:
         return body
 
 
-def _recv_limited(sock) -> bytes:
+def _recv_limited(sock, deadline: Deadline | None = None) -> bytes:
     data = bytearray()
     while True:
+        if deadline is not None:
+            sock.settimeout(deadline.timeout(10))
         chunk = sock.recv(min(4096, MAX_RESPONSE_BYTES + 1 - len(data)))
         if not chunk:
             return bytes(data)
@@ -186,9 +249,13 @@ def _recv_limited(sock) -> bytes:
             raise ValueError("Response dari proxy terlalu besar.")
 
 
-def _read_http_headers(sock) -> tuple[int, bytes, bytes]:
+def _read_http_headers(
+    sock, deadline: Deadline | None = None
+) -> tuple[int, bytes, bytes]:
     data = bytearray()
     while b"\r\n\r\n" not in data:
+        if deadline is not None:
+            sock.settimeout(deadline.timeout(10))
         chunk = sock.recv(4096)
         if not chunk:
             break
@@ -210,6 +277,7 @@ def _fetch_via_http_proxy(
     username: str,
     password: str,
     proxy_hostname: str,
+    deadline: Deadline | None = None,
 ) -> tuple[int, str]:
     """CONNECT lewat IP proxy tervalidasi; hostname tidak di-resolve ulang."""
     parsed_target = urllib.parse.urlparse(target_url)
@@ -219,14 +287,17 @@ def _fetch_via_http_proxy(
     if parsed_target.query:
         path += "?" + parsed_target.query
 
-    raw_sock = socket.create_connection((connect_host, port), timeout=10)
+    raw_sock = socket.create_connection(
+        (connect_host, port),
+        timeout=deadline.timeout(10) if deadline is not None else 10,
+    )
     sock = raw_sock
     try:
-        sock.settimeout(10)
+        sock.settimeout(deadline.timeout(10) if deadline is not None else 10)
         if proto == "https":
             context = ssl.create_default_context()
             sock = context.wrap_socket(sock, server_hostname=proxy_hostname)
-            sock.settimeout(10)
+            sock.settimeout(deadline.timeout(10) if deadline is not None else 10)
 
         authority = f"{_host_for_url(target_host)}:{target_port}"
         headers = [
@@ -242,14 +313,14 @@ def _fetch_via_http_proxy(
             headers.append(f"Proxy-Authorization: Basic {token}")
         sock.sendall(("\r\n".join(headers) + "\r\n\r\n").encode("utf-8"))
 
-        status_code, _, rest = _read_http_headers(sock)
+        status_code, _, rest = _read_http_headers(sock, deadline=deadline)
         if status_code != 200:
             return status_code, rest.decode("utf-8", "ignore")
 
         if parsed_target.scheme == "https":
             context = ssl.create_default_context()
             sock = context.wrap_socket(sock, server_hostname=target_host)
-            sock.settimeout(10)
+            sock.settimeout(deadline.timeout(10) if deadline is not None else 10)
 
         request = (
             f"GET {path} HTTP/1.1\r\n"
@@ -258,7 +329,7 @@ def _fetch_via_http_proxy(
             "User-Agent: python-net-tool\r\n\r\n"
         )
         sock.sendall(request.encode("utf-8"))
-        response_data = _recv_limited(sock)
+        response_data = _recv_limited(sock, deadline=deadline)
     finally:
         try:
             sock.close()
@@ -274,17 +345,21 @@ def _fetch_via_http_proxy(
     return status_code, raw_body.decode("utf-8", "ignore")
 
 
-def _fetch_via_socks5_proxy(target_url: str, proxy_url: str) -> tuple[int, str]:
+def _fetch_via_socks5_proxy(
+    target_url: str, proxy_url: str, deadline: Deadline | None = None
+) -> tuple[int, str]:
     with httpx.stream(
         "GET",
         target_url,
         proxy=proxy_url,
         trust_env=False,
         follow_redirects=True,
-        timeout=10.0,
+        timeout=deadline.timeout(10) if deadline is not None else 10.0,
     ) as response:
         body = bytearray()
         for chunk in response.iter_bytes():
+            if deadline is not None:
+                deadline.check()
             body.extend(chunk)
             if len(body) > MAX_RESPONSE_BYTES:
                 raise ValueError("Response dari proxy terlalu besar.")
@@ -312,6 +387,7 @@ def _cek_proxy_once(
     username,
     password,
     effective_target,
+    deadline=None,
 ):
     if proto == "socks4":
         p_proxy = PySocksSyncProxy(
@@ -327,9 +403,11 @@ def _cek_proxy_once(
             path += "?" + parsed_target.query
 
         raw_sock = p_proxy.connect(
-            dest_host=target_host, dest_port=target_port, timeout=10
+            dest_host=target_host,
+            dest_port=target_port,
+            timeout=deadline.timeout(10) if deadline is not None else 10,
         )
-        raw_sock.settimeout(10)
+        raw_sock.settimeout(deadline.timeout(10) if deadline is not None else 10)
         sock = None
         try:
             if parsed_target.scheme == "https":
@@ -337,7 +415,7 @@ def _cek_proxy_once(
                 sock = context.wrap_socket(raw_sock, server_hostname=target_host)
             else:
                 sock = raw_sock
-            sock.settimeout(10)
+            sock.settimeout(deadline.timeout(10) if deadline is not None else 10)
             request_line = (
                 f"GET {path} HTTP/1.1\r\n"
                 f"Host: {target_host}\r\n"
@@ -345,7 +423,7 @@ def _cek_proxy_once(
                 "User-Agent: python-net-tool\r\n\r\n"
             )
             sock.sendall(request_line.encode("utf-8"))
-            response_data = _recv_limited(sock)
+            response_data = _recv_limited(sock, deadline=deadline)
         finally:
             try:
                 if sock:
@@ -371,7 +449,7 @@ def _cek_proxy_once(
         proxy_string = _proxy_url_with_credentials(
             proto, connect_host, port, username, password
         )
-        return _fetch_via_socks5_proxy(effective_target, proxy_string)
+        return _fetch_via_socks5_proxy(effective_target, proxy_string, deadline=deadline)
 
     return _fetch_via_http_proxy(
         effective_target,
@@ -381,6 +459,7 @@ def _cek_proxy_once(
         username,
         password,
         proxy_hostname,
+        deadline=deadline,
     )
 
 
@@ -403,7 +482,10 @@ def cek_proxy(
     if proto == "socks4" and (username or password):
         raise ValueError("SOCKS4 di tool ini tidak mendukung username/password.")
 
-    p_host, p_port, validated_ips = _parse_proxy_address(proxy_url, proto)
+    deadline = Deadline(PROXY_DEADLINE_SECONDS)
+    p_host, p_port, validated_ips = _parse_proxy_address(
+        proxy_url, proto, deadline=deadline
+    )
     display_proxy = _display_proxy(proto, p_host, p_port)
 
     effective_target = target_url
@@ -423,6 +505,7 @@ def cek_proxy(
                 username,
                 password,
                 effective_target,
+                deadline=deadline,
             )
         except Exception as error:
             last_error = error

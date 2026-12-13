@@ -135,7 +135,7 @@
 from fastapi import FastAPI, Request
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
-from config import scan_tools
+from config import STATIC_DIR, TEMPLATES_DIR, scan_tools
 from rate_limit import ExternalToolRateLimitMiddleware
 
 # ============================================================================
@@ -145,17 +145,17 @@ from rate_limit import ExternalToolRateLimitMiddleware
 # - app = FastAPI(title="Net-Tool")
 #   title ini yang muncul di judul tab browser + di docs FastAPI (/docs).
 #   Ganti "Net-Tool" kalau mau ganti nama website.
-# - app.mount("/static", StaticFiles(directory="static"), name="static")
+# - app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 #   Artinya: kalau browser minta /static/style.css, ambilkan file
 #   static/style.css dari laptop. Tanpa ini, CSS tidak ke-load, website polos.
-# - templates = Jinja2Templates(directory="templates")
+# - templates = Jinja2Templates(directory=TEMPLATES_DIR)
 #   Artinya: semua HTML ada di folder templates/. Kalau mau render
 #   index.html, cari di folder templates/index.html.
 # ============================================================================
 app = FastAPI(title="Net-Tool")
 app.add_middleware(ExternalToolRateLimitMiddleware)
-app.mount("/static", StaticFiles(directory="static"), name="static")
-templates = Jinja2Templates(directory="templates")
+app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+templates = Jinja2Templates(directory=TEMPLATES_DIR)
 
 # ============================================================================
 # BAGIAN 3: AUTO-LOAD SEMUA ROUTER TOOL
@@ -173,10 +173,9 @@ templates = Jinja2Templates(directory="templates")
 # KONSEP: JANGAN DITAMBAH MANUAL DI SINI KALAU NAMBAH TOOL.
 #   Nambah tool = bikin folder baru, scan_tools() yang akan nemuin sendiri.
 #   Kalau kamu tulis manual app.include_router() di sini, nanti dobel.
-# KALAU ERROR: Kalau 1 tool error, scan_tools() sudah skip tool itu,
-#   jadi app tetap nyala, tool lain tetap jalan.
+# KALAU ERROR: scan_tools() gagal cepat bila ada tool rusak.
 # ============================================================================
-# Auto-load semua router yang ketemu, yang error di-skip otomatis.
+# Auto-load semua router; tool rusak membuat startup gagal dengan pesan jelas.
 # Semua tool, termasuk DNS, cukup didaftarkan lewat scan_tools().
 sidebar, routers = scan_tools()
 for r in routers:

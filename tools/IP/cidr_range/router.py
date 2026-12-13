@@ -1,12 +1,11 @@
 # tools/IP/cidr_range/router.py
 from fastapi import APIRouter, Request, Form
-from fastapi.templating import Jinja2Templates
 from .service import range_ke_cidr
 from .meta import URL
-from config import render
+from config import render, tool_templates
 
 router = APIRouter()
-templates = Jinja2Templates(directory=["tools/IP/cidr_range", "templates"])
+templates = tool_templates(__file__)
 
 @router.get(URL)
 def cidr_halaman(request: Request):

@@ -7,19 +7,17 @@
 # Kapan edit: Ubah URL atau data request yang diteruskan ke service.
 # File berhubungan: service.py, my_ip.html, meta.py, config.py.
 from fastapi import APIRouter, Request
-from fastapi.templating import Jinja2Templates
 
-from config import render
+from config import render, tool_templates
 from .meta import URL
 from .service import info_ip_pengguna
 
 router = APIRouter()
-templates = Jinja2Templates(directory=["tools/IP/my_ip", "templates"])
+templates = tool_templates(__file__)
 
 
 @router.get(URL)
 def halaman(request: Request):
     remote_addr = request.client.host if request.client else None
-    forwarded_for = request.headers.get("x-forwarded-for")
-    hasil = info_ip_pengguna(forwarded_for, remote_addr)
+    hasil = info_ip_pengguna(request.headers, remote_addr)
     return render(request, templates, "my_ip.html", {"hasil": hasil})

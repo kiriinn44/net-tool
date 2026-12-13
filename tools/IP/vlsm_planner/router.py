@@ -7,14 +7,13 @@
 # Kapan edit: Ubah URL, nama input form, atau template yang digunakan.
 # File berhubungan: service.py, vlsm_planner.html, meta.py, config.py.
 from fastapi import APIRouter, Form, Request
-from fastapi.templating import Jinja2Templates
 
-from config import render
+from config import render, tool_templates
 from .meta import URL
 from .service import rencanakan_vlsm
 
 router = APIRouter()
-templates = Jinja2Templates(directory=["tools/IP/vlsm_planner", "templates"])
+templates = tool_templates(__file__)
 
 
 @router.get(URL)

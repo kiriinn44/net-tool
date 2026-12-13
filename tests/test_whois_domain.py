@@ -47,11 +47,11 @@ class WhoisDomainTests(unittest.TestCase):
         responses = []
         for payload in (bootstrap, contoh_data_domain()):
             response = MagicMock()
-            response.content = json.dumps(payload).encode()
+            response.iter_bytes.return_value = [json.dumps(payload).encode()]
             responses.append(response)
 
         client = MagicMock()
-        client.__enter__.return_value.get.side_effect = responses
+        client.__enter__.return_value.stream.return_value.__enter__.side_effect = responses
         with patch.object(
             service_whois.httpx,
             "Client",
@@ -61,9 +61,9 @@ class WhoisDomainTests(unittest.TestCase):
 
         self.assertEqual(data["ldhName"], "EXAMPLE.COM")
         mock_client.assert_called_with(timeout=8, trust_env=False, proxy=None)
-        second_request = client.__enter__.return_value.get.call_args_list[1]
+        second_request = client.__enter__.return_value.stream.call_args_list[1]
         self.assertEqual(
-            second_request.args[0],
+            second_request.args[1],
             "https://rdap.example/domain/example.com",
         )
 

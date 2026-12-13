@@ -10,16 +10,15 @@
 # Import: APIRouter = bikin router, Request = request browser, Form = ambil data dari form HTML
 # Jinja2Templates = buat cari file HTML, cek_input = rumus dari service_whois.py, render = dari config.py biar sidebar otomatis
 from fastapi import APIRouter, Request, Form
-from fastapi.templating import Jinja2Templates
 from .service_whois import cek_input
 from .meta import URL
-from config import render
+from config import render, tool_templates
 
 # router: Wadah route WHOIS. Nanti didaftarin ke main.py lewat scan_tools di config.py
 router = APIRouter()
 # templates: Kasih tau HTML WHOIS ada di mana. Cari dulu di tools/IP/whois, kalau tidak ketemu cari di templates
 # Ini kuncinya biar 1 tool 1 folder tetap jalan, HTML-nya tetap di folder WHOIS, tidak perlu pindah ke templates/
-templates = Jinja2Templates(directory=["tools/IP/whois", "templates"])
+templates = tool_templates(__file__)
 
 # Route 1: GET /ip/whois = Buka halaman WHOIS pertama kali, form masih kosong
 @router.get(URL)
