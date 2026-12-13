@@ -56,6 +56,27 @@ class MyPublicIpTests(unittest.TestCase):
             )
         )
 
+    def test_country_comes_from_cloudflare_header(self):
+        result = info_ip_pengguna(
+            {
+                "cf-connecting-ip": "103.13.207.70",
+                "cf-ipcountry": "ID",
+            },
+            "127.0.0.1",
+            trusted=True,
+        )
+
+        self.assertEqual(result["negara"], "Indonesia (ID) 🇮🇩")
+
+    def test_country_header_is_ignored_without_cloudflare_ip(self):
+        result = info_ip_pengguna(
+            {"cf-ipcountry": "ID"},
+            "8.8.8.8",
+            trusted=False,
+        )
+
+        self.assertEqual(result["negara"], "Tidak diketahui")
+
     def test_route_is_listed_on_home_and_renders_detected_ip(self):
         with patch.dict(
             os.environ, {"NET_TOOL_TRUST_PROXY_HEADERS": "1"}
@@ -64,6 +85,7 @@ class MyPublicIpTests(unittest.TestCase):
                 "/ip/my-ip",
                 headers={
                     "CF-Connecting-IP": "8.8.8.8",
+                    "CF-IPCountry": "US",
                     "X-Forwarded-For": "1.1.1.1, 9.9.9.9",
                 },
             )
@@ -72,6 +94,7 @@ class MyPublicIpTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn("8.8.8.8", response.text)
         self.assertIn("Public", response.text)
+        self.assertIn("Amerika Serikat (US)", response.text)
         self.assertIn("CF-Connecting-IP", response.text)
         self.assertIn("My Public IP", home.text)
 
