@@ -2,7 +2,7 @@ from fastapi import APIRouter, Form, Request
 
 from config import render, tool_templates
 from .meta import URL
-from .service_dns import RECORD_DESCRIPTIONS, RECORD_TYPES, lookup_dns_global
+from .service_dns import RECORD_DESCRIPTIONS, RECORD_TYPES, lookup_dns
 
 router = APIRouter()
 templates = tool_templates(__file__)
@@ -33,23 +33,10 @@ def lookup(
     record_type: str = Form("A", max_length=16),
 ):
     try:
-        hasil_global = lookup_dns_global(target, record_type)
-        primary_result = next(
-            (
-                result for result in hasil_global["results"]
-                if result["success"]
-            ),
-            hasil_global["results"][0],
-        )
-        hasil = {
-            "target": hasil_global["target"],
-            "query_name": hasil_global["query_name"],
-            "record_type": hasil_global["record_type"],
-            "explanation": hasil_global["explanation"],
-            "status": primary_result["status"],
-            "records": primary_result["records"],
-            "resolver": primary_result["resolver"],
-        }
+        # lookup_dns memilih resolver utama yang ada recordnya dan
+        # sesuai konsensus, bukan sekadar NOERROR pertama.
+        hasil = lookup_dns(target, record_type)
+        hasil_global = hasil["global"]
         error = None
     except ValueError as e:
         hasil = None

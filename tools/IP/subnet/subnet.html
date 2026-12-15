@@ -9,11 +9,13 @@
       <tr><td>Network</td><td>{{ hasil.network }}</td></tr>
       <tr><td>Broadcast</td><td>{{ hasil.broadcast }}</td></tr>
       <tr><td>Netmask</td><td>{{ hasil.netmask }}</td></tr>
-      <tr><td>Jumlah Host</td><td>{{ hasil.jumlah_host }}</td></tr>
+      <tr><td>Jumlah Alamat</td><td>{{ hasil.jumlah_alamat }}</td></tr>
+      <tr><td>Jumlah Host Usable</td><td>{{ hasil.jumlah_host }}</td></tr>
       <tr><td>Range</td><td>{{ hasil.range }}</td></tr>
       <tr><td>Binary</td><td>{{ hasil.binary }}</td></tr>
-      <tr><td>Jenis</td><td>{{ hasil.is_private }}</td></tr>
+      <tr><td>Jenis</td><td>{{ hasil.jenis }}</td></tr>
   </table>
+  {% if hasil.catatan %}<p><small>{{ hasil.catatan }}</small></p>{% endif %}
   {% endif %}
 {% endif %}
 {% endblock %}

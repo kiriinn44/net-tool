@@ -8,6 +8,12 @@
 # File berhubungan: router.py, cek_cidr.html, meta.py.
 import ipaddress
 
+from tools.IP.classification import klasifikasi_ip, klasifikasi_network
+
+# Batas baris agar pasangan overlap (n*(n-1)/2) tidak meledak: 50 baris
+# berarti maksimal 1.225 pasangan yang dihitung dan ditampilkan.
+MAX_CIDR_ROWS = 50
+
 
 def cek_ip_dan_overlap(alamat_ip: str, daftar_cidr: str):
     try:
@@ -25,6 +31,12 @@ def cek_ip_dan_overlap(alamat_ip: str, daftar_cidr: str):
         except ValueError as e:
             raise ValueError(f"CIDR pada baris {nomor_baris} tidak valid: {e}") from e
         networks.append(network)
+        if len(networks) > MAX_CIDR_ROWS:
+            raise ValueError(
+                f"Daftar CIDR maksimal {MAX_CIDR_ROWS} baris "
+                f"(pasangan overlap dibatasi agar hasil tetap terbaca); "
+                f"baris {nomor_baris} melebihi batas itu."
+            )
 
     if not networks:
         raise ValueError("Masukkan minimal satu CIDR, satu CIDR per baris.")
@@ -37,6 +49,7 @@ def cek_ip_dan_overlap(alamat_ip: str, daftar_cidr: str):
                 if ip.version == network.version and ip in network
                 else "Tidak Termasuk"
             ),
+            "jenis": klasifikasi_network(network),
         }
         for network in networks
     ]
@@ -57,6 +70,7 @@ def cek_ip_dan_overlap(alamat_ip: str, daftar_cidr: str):
     return {
         "ip": str(ip),
         "versi": f"IPv{ip.version}",
+        "jenis": klasifikasi_ip(ip),
         "keanggotaan": keanggotaan,
         "overlap": overlap,
     }

@@ -58,6 +58,24 @@ class CekCidrTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "CIDR pada baris 2 tidak valid"):
             cek_ip_dan_overlap("192.0.2.1", "192.0.2.0/24\ninvalid")
 
+    def test_row_limit_bounds_overlap_pairs(self):
+        daftar_50 = "\n".join(f"10.{i}.0.0/16" for i in range(50))
+        result = cek_ip_dan_overlap("10.0.0.1", daftar_50)
+        self.assertEqual(len(result["keanggotaan"]), 50)
+        self.assertEqual(len(result["overlap"]), 50 * 49 // 2)
+
+        daftar_51 = daftar_50 + "\n10.50.0.0/16"
+        with self.assertRaisesRegex(ValueError, "maksimal 50 baris"):
+            cek_ip_dan_overlap("10.0.0.1", daftar_51)
+
+    def test_classification_is_reported_for_ip_and_cidrs(self):
+        result = cek_ip_dan_overlap(
+            "198.18.0.23", "198.18.0.0/15\n100.64.0.0/10"
+        )
+        self.assertTrue(result["jenis"].startswith("Fake-IP"))
+        self.assertTrue(result["keanggotaan"][0]["jenis"].startswith("Fake-IP"))
+        self.assertTrue(result["keanggotaan"][1]["jenis"].startswith("CGNAT"))
+
     def test_route_is_listed_on_home_and_renders_results(self):
         response = self.client.post(
             "/ip/cek-cidr",

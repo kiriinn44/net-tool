@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block content %}
 <h1>Subdomain Finder</h1>
-<p>Cek 30 nama subdomain umum menggunakan A record. Gunakan hanya pada domain yang Anda miliki atau berwenang untuk diperiksa.</p>
+<p>Cek 30 nama subdomain umum menggunakan record A, AAAA, dan CNAME, termasuk deteksi wildcard DNS. Gunakan hanya pada domain yang Anda miliki atau berwenang untuk diperiksa.</p>
 
 <form method="POST" class="dns-tool-form" id="subdomain-form">
   <div class="dns-tool-form-row">
@@ -25,16 +25,22 @@
 
 {% if hasil %}
 <h2 style="margin-top:24px;">Subdomain aktif untuk {{ hasil.domain }}</h2>
-<p>Sudah diperiksa {{ hasil.checked }} dari {{ hasil.total }} nama umum. Ditemukan {{ hasil.found|length }} subdomain aktif.</p>
+<p>Sudah diperiksa {{ hasil.checked }} dari {{ hasil.total }} nama umum. Ditemukan {{ hasil.found|length }} subdomain aktif, {{ hasil.absent }} nama tidak ada{% if hasil.error_count %}, dan {{ hasil.error_count }} nama tidak dapat dipastikan karena error/timeout (bukan berarti tidak ada){% endif %}.</p>
+{% if hasil.wildcard.detected %}
+<p class="dns-tool-status warning" role="alert">Wildcard DNS terdeteksi: nama acak {{ hasil.wildcard.probe }} saja dijawab record, jadi nama yang recordnya sama persis dengan wildcard ({{ hasil.wildcard_matches|length }} nama) tidak dihitung sebagai subdomain aktif.</p>
+{% elif hasil.wildcard.unknown %}
+<p class="dns-tool-status warning" role="alert">Deteksi wildcard tidak dapat dipastikan karena probe nama acak gagal: {{ hasil.wildcard.errors|join("; ") }}</p>
+{% endif %}
 {% if hasil.found %}
 <div class="dns-tool-results">
   <table>
-    <thead><tr><th>Subdomain</th><th>IP</th><th>Status</th></tr></thead>
+    <thead><tr><th>Subdomain</th><th>IP</th><th>Record</th><th>Status</th></tr></thead>
     <tbody>
       {% for item in hasil.found %}
       <tr>
         <td>{{ item.subdomain }}</td>
-        <td>{{ item.addresses|join(", ") }}</td>
+        <td>{{ item.addresses|join(", ") or "-" }}</td>
+        <td>{% for record in item.records %}{{ record.type }}: {{ record.data }}{% if not loop.last %}<br>{% endif %}{% endfor %}</td>
         <td>{{ item.status }}</td>
       </tr>
       {% endfor %}
@@ -42,7 +48,15 @@
   </table>
 </div>
 {% else %}
-<p>Tidak ada nama pada wordlist umum yang mengembalikan A record.</p>
+<p>Tidak ada nama pada wordlist umum yang mengembalikan record A, AAAA, atau CNAME di luar wildcard.</p>
+{% endif %}
+{% if hasil.errors %}
+<h3 style="margin-top:20px;">Tidak dapat dipastikan (error/timeout)</h3>
+<ul>
+  {% for item in hasil.errors %}
+  <li>{{ item.subdomain }} — {{ item.detail }}</li>
+  {% endfor %}
+</ul>
 {% endif %}
 {% endif %}
 

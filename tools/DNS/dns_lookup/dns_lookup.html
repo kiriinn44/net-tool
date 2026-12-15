@@ -70,6 +70,7 @@
   <div role="progressbar" aria-label="Propagasi DNS global" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ global.percentage }}" style="height:12px; width:100%; overflow:hidden; border-radius:999px; background:#0f172a;">
     <div style="height:100%; width:{{ global.percentage }}%; border-radius:inherit; background:#38bdf8; transition:width 0.2s ease;"></div>
   </div>
+  <p style="color:#cbd5e1; font-size:13px;">Persentase dihitung dari resolver yang memberi record sama dengan jawaban terbanyak. Berbeda: {{ global.different }} resolver; tidak ada record: {{ global.no_record }} resolver; gagal dihubungi: {{ global.failed }} resolver (belum dapat dinilai, bukan berarti belum tersebar).</p>
   <div class="table-wrap" style="margin-top:16px;">
     <table style="width:100%; min-width:0; table-layout:fixed; white-space:normal;">
       <thead>
@@ -83,7 +84,7 @@
         {% for result in global.results %}
         <tr>
           <td style="white-space:normal; overflow-wrap:anywhere;">{{ result.resolver }}</td>
-          <td style="white-space:normal; overflow-wrap:anywhere;">{{ result.status }}</td>
+          <td style="white-space:normal; overflow-wrap:anywhere;">{{ result.propagasi_status }}<br><small>{{ result.status }}</small></td>
           <td style="white-space:normal; overflow-wrap:anywhere;">
             {% if result.records %}
               {% for record in result.records %}

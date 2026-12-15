@@ -350,6 +350,7 @@ def _lookup_resolver(resolver, query_name, query_type, deadline=None):
             "status": STATUS_MESSAGES.get(
                 status_code, f"Status DNS tidak dikenal: {status_code}."
             ),
+            "status_code": status_code,
             "records": records,
             "success": status_code == 0,
         }
@@ -365,9 +366,177 @@ def _lookup_resolver(resolver, query_name, query_type, deadline=None):
         return {
             "resolver": resolver["name"],
             "status": f"Query gagal: {error}",
+            "status_code": None,
             "records": [],
             "success": False,
         }
+
+
+# Kode status DNS yang berarti resolver gagal menjawab (bukan "record
+# belum tersebar" dan bukan "record tidak ada"): FORMERR, SERVFAIL,
+# NOTIMP, REFUSED. NXDOMAIN (3) adalah jawaban final bahwa nama tidak ada.
+DNS_ERROR_STATUS_CODES = frozenset({1, 2, 4, 5})
+_STATUS_NAME_TO_CODE = {
+    "NOERROR": 0,
+    "FORMERR": 1,
+    "SERVFAIL": 2,
+    "NXDOMAIN": 3,
+    "NOTIMP": 4,
+    "REFUSED": 5,
+}
+
+
+def status_code_hasil(result):
+    """Kode status DNS dari hasil resolver; None bila query gagal total.
+
+    Hasil lama/mock tanpa ``status_code`` tetap dikenali dari awalan
+    teks statusnya.
+    """
+    code = result.get("status_code")
+    if isinstance(code, int):
+        return code
+    status = str(result.get("status", ""))
+    for name, value in _STATUS_NAME_TO_CODE.items():
+        if status.startswith(name):
+            return value
+    return None
+
+
+def klasifikasi_hasil_resolver(result):
+    """Kelompokkan hasil satu resolver.
+
+    Balikan: ``ada_record``, ``tanpa_record`` (NOERROR kosong),
+    ``nxdomain``, atau ``gagal`` (transport/timeout/SERVFAIL/REFUSED/dll).
+    Resolver ``gagal`` belum dapat dinilai propagasinya, jadi tidak boleh
+    dicampur dengan resolver yang menjawab tetapi isinya berbeda/kosong.
+    """
+    code = status_code_hasil(result)
+    if code in DNS_ERROR_STATUS_CODES:
+        return "gagal"
+    if code == 3:
+        return "nxdomain"
+    if code == 0:
+        return "ada_record" if result.get("records") else "tanpa_record"
+    if str(result.get("status", "")).startswith("Query gagal:"):
+        return "gagal"
+    if result.get("success"):
+        return "ada_record" if result.get("records") else "tanpa_record"
+    return "gagal"
+
+
+def _normalisasi_nilai_record(record_type, data):
+    value = " ".join(str(data).split())
+    if record_type == "TXT":
+        # Isi TXT peka huruf besar/kecil; tanda kutip pembungkus dari
+        # sebagian resolver bukan bagian dari isinya.
+        if len(value) >= 2 and value[0] == value[-1] == '"':
+            value = value[1:-1]
+        return value
+    if record_type in ("A", "AAAA"):
+        try:
+            return ipaddress.ip_address(value).compressed
+        except ValueError:
+            pass
+    # Nama host tidak peka huruf dan titik akhir FQDN tidak bermakna.
+    return value.lower().replace(". ", " ").rstrip(".")
+
+
+def kunci_record(records, record_type=None):
+    """Kunci kesamaan isi record, tanpa TTL dan tanpa urutan.
+
+    Bila jawaban memuat record jenis yang ditanyakan, hanya jenis itu
+    yang dibandingkan, supaya resolver yang ikut menyertakan rantai
+    CNAME tidak dianggap berbeda dari yang hanya memberi record akhir.
+    """
+    normalized = [
+        (
+            str(record.get("type", "")).upper(),
+            _normalisasi_nilai_record(
+                str(record.get("type", "")).upper(), record.get("data", "")
+            ),
+        )
+        for record in records or []
+    ]
+    if record_type:
+        wanted = record_type.strip().upper()
+        matching = [item for item in normalized if item[0] == wanted]
+        if matching:
+            normalized = matching
+    return tuple(sorted(set(normalized)))
+
+
+def ringkasan_propagasi(results, record_type=None):
+    """Hitung propagasi dari kesamaan record, bukan sekadar NOERROR.
+
+    Resolver yang memberi record sama dengan jawaban terbanyak
+    (konsensus) dihitung tersebar. Resolver gagal, yang jawabannya
+    berbeda, dan yang menjawab tanpa record dihitung terpisah.
+    Setiap hasil diberi label ``propagasi_status`` untuk ditampilkan.
+    """
+    frekuensi = {}
+    kunci_per_hasil = []
+    for result in results:
+        kelas = klasifikasi_hasil_resolver(result)
+        key = (
+            kunci_record(result.get("records"), record_type)
+            if kelas == "ada_record"
+            else None
+        )
+        kunci_per_hasil.append((kelas, key))
+        if key is not None:
+            frekuensi[key] = frekuensi.get(key, 0) + 1
+
+    kunci_konsensus = (
+        max(frekuensi, key=frekuensi.get) if frekuensi else None
+    )
+    propagated = frekuensi.get(kunci_konsensus, 0) if kunci_konsensus else 0
+    failed = different = no_record = 0
+    for result, (kelas, key) in zip(results, kunci_per_hasil):
+        if kelas == "ada_record":
+            if key == kunci_konsensus:
+                result["propagasi_status"] = "Sesuai"
+            else:
+                result["propagasi_status"] = "Berbeda"
+                different += 1
+        elif kelas == "gagal":
+            result["propagasi_status"] = "Gagal"
+            failed += 1
+        elif kelas == "nxdomain":
+            result["propagasi_status"] = "Tidak ditemukan (NXDOMAIN)"
+            no_record += 1
+        else:
+            result["propagasi_status"] = "Tidak ada record"
+            no_record += 1
+
+    total = len(results)
+    return {
+        "propagated": propagated,
+        "failed": failed,
+        "different": different,
+        "no_record": no_record,
+        "total": total,
+        "percentage": round(propagated * 100 / total) if total else 0,
+        "consensus_key": kunci_konsensus,
+    }
+
+
+def pilih_resolver_utama(results, record_type=None):
+    """Pilih hasil utama: utamakan resolver yang benar-benar ada record.
+
+    Di antara yang ada record, pilih yang sesuai konsensus terbanyak;
+    jawaban NOERROR kosong tidak boleh mengalahkan resolver berrecord.
+    """
+    ringkasan = ringkasan_propagasi(results, record_type)
+    for result in results:
+        if result.get("propagasi_status") == "Sesuai":
+            return result
+    for result in results:
+        if klasifikasi_hasil_resolver(result) == "ada_record":
+            return result
+    for result in results:
+        if result.get("success"):
+            return result
+    return results[0] if results else None
 
 
 def lookup_via_direct_doh(query_name, query_type, deadline=None):
@@ -418,25 +587,29 @@ def lookup_dns_global(target, record_type):
             DOH_RESOLVERS,
         ))
 
-    propagated = sum(result["success"] for result in results)
-    total = len(results)
+    # Persentase dari kesamaan record dengan konsensus, bukan dari
+    # jumlah NOERROR: NOERROR kosong/berbeda bukan berarti tersebar,
+    # dan resolver gagal dipisah dari yang belum tersebar.
+    ringkasan = ringkasan_propagasi(results, query_type)
     return {
         "target": target,
         "query_name": query_name,
         "record_type": query_type,
         "explanation": RECORD_DESCRIPTIONS[query_type],
         "results": results,
-        "propagated": propagated,
-        "total": total,
-        "percentage": round(propagated * 100 / total) if total else 0,
+        "propagated": ringkasan["propagated"],
+        "failed": ringkasan["failed"],
+        "different": ringkasan["different"],
+        "no_record": ringkasan["no_record"],
+        "total": ringkasan["total"],
+        "percentage": ringkasan["percentage"],
     }
 
 
 def lookup_dns(target, record_type):
     global_result = lookup_dns_global(target, record_type)
-    primary_result = next(
-        (result for result in global_result["results"] if result["success"]),
-        global_result["results"][0],
+    primary_result = pilih_resolver_utama(
+        global_result["results"], global_result["record_type"]
     )
     return {
         "target": global_result["target"],

@@ -19,11 +19,15 @@
 {% if hasil.sumber_ip %}
 <p style="color:#cbd5e1; font-size:13px;">{{ hasil.sumber_ip }}</p>
 {% endif %}
+{% if hasil.catatan_domain %}
+<p style="color:#cbd5e1; font-size:13px;">{{ hasil.catatan_domain }}</p>
+{% endif %}
 
 {% if hasil and hasil.tipe == 'IP' %}
 <h2 style="margin-top:24px;">Informasi IP Terkait: {{ hasil.ip }}</h2>
 <table class="info-table">
   <tr><td>ASN</td><td><b>{{ hasil.asn }}</b></td></tr>
+  <tr><td>Prefix BGP (RIPEstat)</td><td><b>{{ hasil.prefix_bgp or '-' }}</b></td></tr>
   <tr><td>Organisasi</td><td>{{ hasil.organisasi }}</td></tr>
   <tr><td>Lokasi</td><td>{{ hasil.lokasi }}</td></tr>
   <tr><td>CIDR</td><td><b>{{ hasil.cidr }}</b></td></tr>
@@ -35,6 +39,9 @@
   <tr><td>Status</td><td>{{ hasil.status }}</td></tr>
   <tr><td>Abuse / Laporan</td><td>{{ hasil.abuse }}</td></tr>
 </table>
+{% if hasil.rdap_error %}
+<p style="color:#cbd5e1; font-size:13px; margin-top:12px;">{{ hasil.rdap_error }}</p>
+{% endif %}
 {% if hasil.asn_error %}
 <p style="color:#cbd5e1; font-size:13px; margin-top:12px;">{{ hasil.asn_error }}</p>
 {% endif %}
@@ -55,6 +62,9 @@
   <tr><td>Status</td><td>{{ hasil.status }}</td></tr>
   <tr><td>Abuse / Laporan</td><td>{{ hasil.abuse }}</td></tr>
 </table>
+{% if hasil.domain_error %}
+<p style="color:#cbd5e1; font-size:13px; margin-top:12px;">Data registrasi domain tidak tersedia: {{ hasil.domain_error }}</p>
+{% endif %}
 <h3 style="margin-top:20px;">Buat OpenClash</h3>
 <p style="background:#0b1220; color:white; padding:12px; border-radius:10px; font-family:monospace; word-break:break-all;">{{ hasil.rule_openclash }}{% if hasil.ip_info and hasil.ip_info.rule_openclash_cidr %}{% for rule in hasil.ip_info.rule_openclash_cidr %}<br>{{ rule }}{% endfor %}{% endif %}</p>
 {% if hasil.ip_info %}
@@ -62,6 +72,7 @@
 <p>IP hasil DNS: <b>{{ hasil.ip }}</b></p>
 <table class="info-table">
   <tr><td>ASN</td><td>{{ hasil.ip_info.asn }}</td></tr>
+  <tr><td>Prefix BGP (RIPEstat)</td><td><b>{{ hasil.ip_info.prefix_bgp or '-' }}</b></td></tr>
   <tr><td>Organisasi</td><td>{{ hasil.ip_info.organisasi }}</td></tr>
   <tr><td>Lokasi</td><td>{{ hasil.ip_info.lokasi }}</td></tr>
   <tr><td>CIDR</td><td>{{ hasil.ip_info.cidr }}</td></tr>
@@ -70,11 +81,14 @@
   <tr><td>Pemilik / Owner</td><td>{{ hasil.ip_info.owner }}</td></tr>
   <tr><td>Negara / Alamat</td><td>{{ hasil.ip_info.negara }}</td></tr>
 </table>
+{% if hasil.ip_info.rdap_error %}
+<p style="color:#cbd5e1; font-size:13px; margin-top:12px;">{{ hasil.ip_info.rdap_error }}</p>
+{% endif %}
 {% if hasil.ip_info.asn_error %}
 <p style="color:#cbd5e1; font-size:13px; margin-top:12px;">{{ hasil.ip_info.asn_error }}</p>
 {% endif %}
 {% elif hasil.ip_error %}
-<p style="color:#cbd5e1; font-size:13px; margin-top:12px;">Data registrasi domain berhasil diambil, tetapi data IP terpisah tidak tersedia: {{ hasil.ip_error }}</p>
+<p style="color:#cbd5e1; font-size:13px; margin-top:12px;">Data IP terpisah tidak tersedia: {{ hasil.ip_error }}</p>
 {% endif %}
 {% endif %}
 {% endblock %}

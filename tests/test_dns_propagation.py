@@ -58,9 +58,15 @@ class DnsPropagationTests(unittest.TestCase):
     def setUp(self):
         self.client = TestClient(app)
 
-    def test_normalizes_protocol_www_spaces_and_path(self):
+    def test_normalizes_protocol_spaces_and_path_but_keeps_www(self):
+        # www adalah hostname berbeda dari domain telanjang, jadi
+        # tidak boleh dibuang saat normalisasi.
         self.assertEqual(
             normalisasi_domain(" https://www.Example.com /docs "),
+            "www.example.com",
+        )
+        self.assertEqual(
+            normalisasi_domain("https://Example.com/docs"),
             "example.com",
         )
 
@@ -82,11 +88,16 @@ class DnsPropagationTests(unittest.TestCase):
 
         result = cek_propagasi_dns("https://www.Example.com/", "a")
 
-        self.assertEqual(result["domain"], "example.com")
+        self.assertEqual(result["domain"], "www.example.com")
         self.assertEqual(len(result["resolvers"]), 5)
         self.assertEqual(result["tersebar"], 4)
         self.assertEqual(result["warna"], "yellow")
-        self.assertEqual(result["kesimpulan"], "Sudah tersebar ke 4 dari 5 resolver")
+        self.assertEqual(result["berbeda"], 1)
+        self.assertEqual(result["gagal"], 0)
+        self.assertEqual(result["tanpa_record"], 0)
+        self.assertEqual(result["persentase"], 80)
+        self.assertIn("Sudah tersebar ke 4 dari 5 resolver", result["kesimpulan"])
+        self.assertIn("1 resolver masih memberi jawaban berbeda", result["kesimpulan"])
         self.assertEqual(
             [item["resolver"] for item in result["resolvers"]],
             ["Cloudflare", "Google", "Quad9", "OpenDNS", "AdGuard"],
@@ -222,6 +233,8 @@ class DnsPropagationTests(unittest.TestCase):
         self.assertIn("Sudah tersebar ke 5 dari 5 resolver", response.text)
         self.assertIn("Cloudflare", response.text)
         self.assertIn("AdGuard", response.text)
+        self.assertNotIn("AliDNS", response.text)
+        self.assertIn("www.example.com", response.text)
         self.assertIn('data-group="Tool:DNS"', response.text)
         self.assertIn('data-group="Tool:IP"', response.text)
 
