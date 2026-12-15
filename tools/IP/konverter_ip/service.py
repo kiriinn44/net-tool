@@ -8,6 +8,8 @@
 # File berhubungan: router.py, konverter_ip.html, meta.py.
 import ipaddress
 
+from tools.IP.classification import klasifikasi_ip
+
 
 def ipv6_ke_binary(ip: ipaddress.IPv6Address) -> str:
     return f"{int(ip):0128b}"
@@ -31,5 +33,7 @@ def konversi(ip: str):
         "binary": binary,
         "hex": hex_ip,
         "versi": f"IPv{obj.version}",
-        "is_private": "Private" if obj.is_private else "Public",
+        "jenis": klasifikasi_ip(obj),
+        # Kunci lama dipertahankan untuk kompatibilitas pemanggil.
+        "is_private": klasifikasi_ip(obj),
     }

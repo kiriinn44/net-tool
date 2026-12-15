@@ -23,6 +23,7 @@
   <tr><td>IP yang dicek</td><td>{{ hasil.ip }}</td></tr>
   <tr><td>Hostname</td><td>{{ hasil.hostname or "Tidak ada PTR record" }}</td></tr>
   <tr><td>Status</td><td>{{ hasil.status }}</td></tr>
+  {% if hasil.detail %}<tr><td>Keterangan</td><td>{{ hasil.detail }}</td></tr>{% endif %}
 </table>
 {% endif %}
 {% endblock %}

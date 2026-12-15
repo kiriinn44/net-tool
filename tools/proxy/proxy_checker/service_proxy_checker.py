@@ -366,17 +366,59 @@ def _fetch_via_socks5_proxy(
         return response.status_code, body.decode("utf-8", errors="ignore")
 
 
-def _detected_ip(body_text: str) -> str:
+def _validated_exit_ip(body_text: str) -> str | None:
+    """Ambil exit IP hanya bila body trace/JSON benar-benar memuat IP valid.
+
+    HTTP 200 saja tidak membuktikan proxy bekerja: captive portal, halaman
+    intercept, atau proxy rusak juga bisa membalas 200 dengan HTML. Target
+    bawaan adalah Cloudflare trace (baris ``ip=...``); format JSON httpbin
+    (``{"origin": ...}``) tetap diterima untuk target lama.
+    """
+    kandidat = None
     try:
         data = json.loads(body_text)
-        detected_ip = data.get("origin", "-")
-    except (json.JSONDecodeError, AttributeError):
-        detected_ip = "-"
+    except (json.JSONDecodeError, TypeError):
+        data = None
+    if isinstance(data, dict) and data.get("origin"):
+        # origin httpbin bisa berupa daftar "client, proxy"; yang pertama
+        # adalah IP klien yang terlihat server.
+        kandidat = str(data["origin"]).split(",", 1)[0].strip()
+    else:
         for line in body_text.splitlines():
-            if line.startswith("ip="):
-                detected_ip = line.split("=", 1)[1].strip()
+            if line.strip().startswith("ip="):
+                kandidat = line.strip().split("=", 1)[1].strip()
                 break
-    return detected_ip if detected_ip and detected_ip != "-" else "Tidak bisa membaca IP"
+    if not kandidat:
+        return None
+    try:
+        return str(ipaddress.ip_address(kandidat))
+    except ValueError:
+        return None
+
+
+def _detected_ip(body_text: str) -> str:
+    return _validated_exit_ip(body_text) or "Tidak bisa membaca IP"
+
+
+def _status_detail(status_code: int, username: str) -> str:
+    if status_code == 407:
+        if username:
+            return (
+                "HTTP 407 Proxy Authentication Required: proxy menolak "
+                "autentikasi; kemungkinan username/password salah atau "
+                "sudah tidak berlaku. Periksa kembali kredensial proxy."
+            )
+        return (
+            "HTTP 407 Proxy Authentication Required: proxy mewajibkan "
+            "autentikasi; isi username/password yang benar (kemungkinan "
+            "kredensial memang diperlukan atau yang tersimpan salah)."
+        )
+    if status_code == 502:
+        return (
+            "HTTP 502 Bad Gateway: proxy merespons, tetapi gagal "
+            "meneruskan koneksi ke target (upstream proxy bermasalah)."
+        )
+    return f"HTTP Status Code: {status_code}"
 
 
 def _cek_proxy_once(
@@ -483,6 +525,9 @@ def cek_proxy(
         raise ValueError("SOCKS4 di tool ini tidak mendukung username/password.")
 
     deadline = Deadline(PROXY_DEADLINE_SECONDS)
+    # Latensi dihitung sejak resolusi/validasi hostname proxy (DoH), bukan
+    # hanya sejak koneksi, agar angka yang tampil adalah waktu total cek.
+    start = time.perf_counter()
     p_host, p_port, validated_ips = _parse_proxy_address(
         proxy_url, proto, deadline=deadline
     )
@@ -493,8 +538,8 @@ def cek_proxy(
         # Target IP literal menghindari resolusi hostname target lokal.
         effective_target = "https://1.1.1.1/cdn-cgi/trace"
 
-    start = time.perf_counter()
     last_error = None
+    last_failure = None
     for connect_host in validated_ips:
         try:
             status_code, body_text = _cek_proxy_once(
@@ -513,25 +558,53 @@ def cek_proxy(
 
         elapsed = round((time.perf_counter() - start) * 1000, 1)
         if status_code == 200:
-            detail = (
-                "Koneksi SOCKS4 berhasil via python-socks."
-                if proto == "socks4"
-                else "Koneksi berhasil dan proxy merespons dengan baik."
-            )
-            return {
-                "status": "Aktif",
+            exit_ip = _validated_exit_ip(body_text)
+            if exit_ip is not None:
+                detail = (
+                    "Koneksi SOCKS4 berhasil via python-socks."
+                    if proto == "socks4"
+                    else "Koneksi berhasil dan proxy merespons dengan baik."
+                )
+                return {
+                    "status": "Aktif",
+                    "proxy": display_proxy,
+                    "detected_ip": exit_ip,
+                    "latency_ms": elapsed,
+                    "detail": detail,
+                }
+            # 200 tanpa exit IP valid bukan bukti proxy aktif (mis. halaman
+            # intercept/captive portal). Coba IP tervalidasi berikutnya.
+            last_failure = {
+                "status": "Gagal",
                 "proxy": display_proxy,
-                "detected_ip": _detected_ip(body_text),
+                "detected_ip": "-",
                 "latency_ms": elapsed,
-                "detail": detail,
+                "detail": (
+                    "Proxy membalas HTTP 200, tetapi body trace tidak "
+                    "memuat exit IP yang valid, jadi proxy belum terbukti "
+                    "aktif (kemungkinan halaman intercept/captive portal "
+                    "atau respons proxy rusak)."
+                ),
             }
-        return {
+            continue
+        last_failure = {
             "status": "Gagal",
             "proxy": display_proxy,
             "detected_ip": "-",
             "latency_ms": elapsed,
-            "detail": f"HTTP Status Code: {status_code}",
+            "detail": _status_detail(status_code, username),
         }
+        # 407/502 bisa khas satu IP hasil resolusi (node berbeda di
+        # belakang hostname); coba IP tervalidasi berikutnya sebelum gagal.
+        if status_code in (407, 502):
+            continue
+        return last_failure
+
+    if last_failure is not None:
+        last_failure["latency_ms"] = round(
+            (time.perf_counter() - start) * 1000, 1
+        )
+        return last_failure
 
     return {
         "status": "Gagal",

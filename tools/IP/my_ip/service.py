@@ -19,6 +19,8 @@ import httpx
 
 from client_ip import resolve_client_ip
 from external_limits import Deadline, read_response_limited
+from tools.IP.classification import is_public_global
+from tools.IP.classification import klasifikasi_ip as _klasifikasi_bersama
 
 RIPESTAT_NETWORK_INFO = (
     "https://stat.ripe.net/data/network-info/data.json?resource={ip}"
@@ -102,7 +104,7 @@ def _ambil_json_detail(url, deadline):
 
 def asn_dari_ip(ip):
     """Cari ASN asal IP publik dari RIPEstat; gagal berarti tidak diketahui."""
-    if not ip.is_global:
+    if not is_public_global(ip):
         return "Tidak diketahui"
 
     kunci = str(ip)
@@ -161,7 +163,7 @@ def detail_ip_dari_provider(ip):
         "negara_provider": "Tidak diketahui",
         "asn": "Tidak diketahui",
     }
-    if not ip.is_global:
+    if not is_public_global(ip):
         return kosong
 
     kunci = str(ip)
@@ -243,12 +245,7 @@ def deteksi_ip_pengguna(headers, remote_addr, trusted=None):
 
 
 def klasifikasi_ip(ip):
-    if ip.is_global:
-        jenis = "Public"
-    elif ip.is_private:
-        jenis = "Private"
-    else:
-        jenis = "Khusus / non-global"
+    jenis = _klasifikasi_bersama(ip)
 
     return {
         "ip": str(ip),

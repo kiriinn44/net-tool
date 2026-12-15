@@ -8,6 +8,8 @@
 # File berhubungan: router.py, vlsm_planner.html, meta.py.
 import ipaddress
 
+from tools.IP.classification import klasifikasi_network
+
 
 def _baca_kebutuhan(teks):
     kebutuhan = []
@@ -142,6 +144,7 @@ def _rencanakan_ipv6(network_dasar, daftar_kebutuhan):
     return {
         "versi": 6,
         "network_dasar": str(network_dasar),
+        "jenis_network_dasar": klasifikasi_network(network_dasar),
         "jumlah_subnet": len(alokasi),
         "total_alamat_dialokasikan": f"{total_alamat:,}".replace(",", "."),
         "alokasi": alokasi,
@@ -197,13 +200,36 @@ def rencanakan_vlsm(network_cidr, daftar_kebutuhan):
             "range_host": f"{subnet.network_address + 1} - {subnet.broadcast_address - 1}",
             "subnet_mask": str(subnet.netmask),
             "jumlah_host_usable": subnet.num_addresses - 2,
+            "utilisasi_host_persen": round(
+                item["host"] / (subnet.num_addresses - 2) * 100, 2
+            ),
             "prefix": subnet.prefixlen,
         })
         alamat_berikutnya = alamat_akhir + 1
 
+    # Sisa ruang + utilisasi, sama seperti yang sudah ditampilkan IPv6.
+    sisa_networks = []
+    sisa_alamat = 0
+    if alamat_berikutnya <= alamat_terakhir:
+        sisa_alamat = alamat_terakhir - alamat_berikutnya + 1
+        sisa_networks = [
+            str(network)
+            for network in ipaddress.summarize_address_range(
+                ipaddress.IPv4Address(alamat_berikutnya),
+                ipaddress.IPv4Address(alamat_terakhir),
+            )
+        ]
+    total_dasar = network_dasar.num_addresses
+    utilisasi = round(total_alamat / total_dasar * 100, 2) if total_dasar else 0
     return {
         "versi": 4,
         "network_dasar": str(network_dasar),
+        "jenis_network_dasar": klasifikasi_network(network_dasar),
         "total_kebutuhan_host": sum(item["host"] for item in kebutuhan),
+        "total_alamat_dasar": total_dasar,
+        "total_alamat_dialokasikan": total_alamat,
+        "sisa_alamat": sisa_alamat,
+        "sisa_networks": sisa_networks,
+        "utilisasi_persen": utilisasi,
         "alokasi": alokasi,
     }

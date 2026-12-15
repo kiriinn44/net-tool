@@ -9,6 +9,8 @@ from tools.DNS.dns_lookup.service_dns import (
     DOH_RESOLVERS,
     _lookup_resolver,
     _normalisasi_nama,
+    klasifikasi_hasil_resolver,
+    kunci_record,
 )
 
 
@@ -35,7 +37,9 @@ RECORD_TYPES = {"A": 1, "AAAA": 28, "CNAME": 5, "MX": 15, "TXT": 16, "NS": 2}
 def normalisasi_domain(target):
     domain = re.sub(r"\s+", "", target.strip())
     domain = re.sub(r"^https?://", "", domain, flags=re.IGNORECASE)
-    domain = re.sub(r"^www\.", "", domain, flags=re.IGNORECASE)
+    # Awalan www TIDAK dibuang: www.example.com adalah hostname yang
+    # berbeda dari example.com dan recordnya bisa berbeda, jadi yang
+    # dicek harus persis nama yang dimasukkan pengguna.
     domain = re.split(r"[/;?#]", domain, maxsplit=1)[0].rstrip(".")
     if not domain:
         raise ValueError("Masukkan nama domain yang valid.")
@@ -59,20 +63,27 @@ def _cek_satu_resolver(resolver, domain, record_type, deadline=None):
             {"type": record["type"], "data": str(record["data"])}
             for record in response["records"]
         ]
-        if response["success"] and records:
+        # SERVFAIL/REFUSED/timeout = gagal (belum dapat dinilai),
+        # NXDOMAIN/NOERROR kosong = menjawab tanpa record (belum
+        # tersebar). Keduanya tidak boleh dicampur.
+        kelas = klasifikasi_hasil_resolver(response)
+        if kelas == "ada_record":
             status = "Berhasil"
             detail = ""
-        elif response["success"]:
+        elif kelas == "tanpa_record":
             status = "Tidak ada record"
             detail = ""
-        elif response["status"].startswith("Query gagal: "):
-            status = "Gagal"
-            detail = response["status"][len("Query gagal: "):]
-        else:
-            status = response["status"]
+        elif kelas == "nxdomain":
+            status = "Tidak ditemukan (NXDOMAIN)"
             detail = ""
+        else:
+            status = "Gagal"
+            detail = response["status"]
+            if detail.startswith("Query gagal: "):
+                detail = detail[len("Query gagal: "):]
     except ValueError as error:
         records = []
+        kelas = "gagal"
         status = "Gagal"
         detail = str(error)
 
@@ -81,22 +92,10 @@ def _cek_satu_resolver(resolver, domain, record_type, deadline=None):
         "lokasi": resolver["location"],
         "records": records,
         "status": status,
+        "kelas": kelas,
         "detail": detail,
         "waktu_respon_ms": round((time.perf_counter() - mulai) * 1000, 1),
     }
-
-
-def _record_key(records):
-    normalized = []
-    for record in records:
-        value = " ".join(record["data"].split())
-        if record["type"] == "TXT":
-            if len(value) >= 2 and value[0] == value[-1] == '"':
-                value = value[1:-1]
-        else:
-            value = value.lower().rstrip(".")
-        normalized.append((record["type"], value))
-    return tuple(sorted(normalized))
 
 
 def cek_propagasi_dns(target, record_type):
@@ -114,43 +113,79 @@ def cek_propagasi_dns(target, record_type):
             RESOLVERS,
         ))
 
+    # Konsensus dari kesamaan isi record (tanpa TTL/urutan), bukan
+    # sekadar NOERROR. Resolver gagal dihitung terpisah dari yang
+    # menjawab berbeda/kosong alias belum tersebar.
     frekuensi = {}
     for result in results:
-        if result["status"] == "Berhasil":
-            key = _record_key(result["records"])
+        if result["kelas"] == "ada_record":
+            key = kunci_record(result["records"], record_type)
             frekuensi[key] = frekuensi.get(key, 0) + 1
 
     key_terbanyak = max(frekuensi, key=frekuensi.get) if frekuensi else None
     tersebar = frekuensi.get(key_terbanyak, 0) if key_terbanyak is not None else 0
+    gagal = berbeda = tanpa_record = 0
     for result in results:
-        if result["status"] != "Berhasil":
+        if result["kelas"] == "gagal":
+            gagal += 1
             result["hasil"] = "-"
-            continue
-        result["status"] = (
-            "Sesuai"
-            if _record_key(result["records"]) == key_terbanyak
-            else "Berbeda"
-        )
-        result["hasil"] = "; ".join(
-            f"{record['type']}: {record['data']}"
-            for record in result["records"]
-        )
+        elif result["kelas"] in ("tanpa_record", "nxdomain"):
+            tanpa_record += 1
+            result["hasil"] = "-"
+        else:
+            result["status"] = (
+                "Sesuai"
+                if kunci_record(result["records"], record_type)
+                == key_terbanyak
+                else "Berbeda"
+            )
+            if result["status"] == "Berbeda":
+                berbeda += 1
+            result["hasil"] = "; ".join(
+                f"{record['type']}: {record['data']}"
+                for record in result["records"]
+            )
 
-    if tersebar == len(RESOLVERS):
+    total = len(RESOLVERS)
+    if tersebar == total:
         warna = "green"
-    elif tersebar >= 3:
+    elif tersebar >= 3 or (tersebar > 0 and tersebar + gagal == total):
+        # Semua resolver yang menjawab sudah sesuai, sisanya hanya
+        # gagal dihubungi sehingga belum dapat dinilai.
         warna = "yellow"
     else:
         warna = "red"
+
+    kesimpulan = f"Sudah tersebar ke {tersebar} dari {total} resolver"
+    rincian = []
+    if berbeda:
+        rincian.append(
+            f"{berbeda} resolver masih memberi jawaban berbeda "
+            "(belum tersebar)"
+        )
+    if tanpa_record:
+        rincian.append(
+            f"{tanpa_record} resolver menjawab tanpa record "
+            f"{record_type} (belum tersebar)"
+        )
+    if gagal:
+        rincian.append(
+            f"{gagal} resolver gagal dihubungi "
+            "(belum dapat dinilai, bukan belum tersebar)"
+        )
+    if rincian:
+        kesimpulan += "; " + "; ".join(rincian)
 
     return {
         "domain": domain,
         "record_type": record_type,
         "resolvers": results,
         "tersebar": tersebar,
-        "total_resolver": len(RESOLVERS),
-        "kesimpulan": (
-            f"Sudah tersebar ke {tersebar} dari {len(RESOLVERS)} resolver"
-        ),
+        "berbeda": berbeda,
+        "tanpa_record": tanpa_record,
+        "gagal": gagal,
+        "total_resolver": total,
+        "persentase": round(tersebar * 100 / total) if total else 0,
+        "kesimpulan": kesimpulan,
         "warna": warna,
     }

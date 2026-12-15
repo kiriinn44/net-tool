@@ -37,25 +37,41 @@ class NewDnsToolsTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "alamat IPv4 atau IPv6"):
             reverse_lookup("not-an-ip")
 
-    @patch("tools.DNS.subdomain_finder.service_subdomain_finder._lookup_a_record")
+    @patch(
+        "tools.DNS.subdomain_finder.service_subdomain_finder"
+        ".lookup_via_direct_doh"
+    )
     def test_subdomain_finder_checks_thirty_names_and_returns_live_only(self, mock_lookup):
-        mock_lookup.side_effect = lambda name, deadline=None: (
-            ["192.0.2.10"] if name == "www.example.com" else []
-        )
+        def answer(name, record_type, deadline=None):
+            if name == "www.example.com" and record_type == "A":
+                return {
+                    "resolver": "Cloudflare DNS-over-HTTPS",
+                    "status": "NOERROR - query DNS berhasil.",
+                    "status_code": 0,
+                    "success": True,
+                    "records": [{"type": "A", "data": "192.0.2.10"}],
+                }
+            return {
+                "resolver": "Cloudflare DNS-over-HTTPS",
+                "status": "NOERROR - query DNS berhasil.",
+                "status_code": 0,
+                "success": True,
+                "records": [],
+            }
+
+        mock_lookup.side_effect = answer
 
         result = find_subdomains("Example.com")
 
         self.assertEqual(len(COMMON_SUBDOMAINS), 30)
         self.assertEqual(result["checked"], 30)
-        self.assertEqual(
-            result["found"],
-            [{
-                "subdomain": "www.example.com",
-                "addresses": ["192.0.2.10"],
-                "status": "Hidup",
-            }],
-        )
-        self.assertEqual(mock_lookup.call_count, 30)
+        self.assertEqual(len(result["found"]), 1)
+        self.assertEqual(result["found"][0]["subdomain"], "www.example.com")
+        self.assertEqual(result["found"][0]["addresses"], ["192.0.2.10"])
+        self.assertEqual(result["found"][0]["status"], "Hidup")
+        self.assertEqual(result["absent"], 29)
+        self.assertEqual(result["error_count"], 0)
+        self.assertFalse(result["wildcard"]["detected"])
 
     def test_subdomain_finder_rejects_ip_address(self):
         with self.assertRaisesRegex(ValueError, "bukan alamat IP"):
@@ -88,7 +104,7 @@ class NewDnsToolsTests(unittest.TestCase):
 
         self.assertIn("Bash.ws", response.text)
         self.assertIn("IP publik dan metadata resolver", response.text)
-        self.assertIn('fetch("/dns/dns-leak/id"', response.text)
+        self.assertIn('fetchWithTimeout("/dns/dns-leak/id"', response.text)
         self.assertIn('"/dnsleak/test/" + runId + "?json"', response.text)
         self.assertNotIn("checkrun", response.text)
 

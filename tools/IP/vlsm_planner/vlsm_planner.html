@@ -68,8 +68,8 @@
 <p>Tidak ada sisa ruang alamat.</p>
 {% endif %}
 {% elif hasil %}
-<p>Network dasar: <b>{{ hasil.network_dasar }}</b></p>
-<p>Total kebutuhan host: <b>{{ hasil.total_kebutuhan_host }}</b></p>
+<p>Network dasar: <b>{{ hasil.network_dasar }}</b> ({{ hasil.jenis_network_dasar }})</p>
+<p>Total kebutuhan host: <b>{{ hasil.total_kebutuhan_host }}</b> &nbsp; | &nbsp; Alamat dialokasikan: <b>{{ hasil.total_alamat_dialokasikan }}</b> dari <b>{{ hasil.total_alamat_dasar }}</b> (utilisasi <b>{{ hasil.utilisasi_persen }}%</b>) &nbsp; | &nbsp; Sisa alamat: <b>{{ hasil.sisa_alamat }}</b></p>
 <div class="table-wrap vlsm-results">
   <table>
     <thead>
@@ -81,6 +81,7 @@
         <th>Range host</th>
         <th>Subnet mask</th>
         <th>Host usable</th>
+        <th>Utilisasi host</th>
       </tr>
     </thead>
     <tbody>
@@ -93,10 +94,21 @@
         <td class="vlsm-ip">{{ subnet.range_host }}</td>
         <td class="vlsm-ip">{{ subnet.subnet_mask }}</td>
         <td>{{ subnet.jumlah_host_usable }}</td>
+        <td>{{ subnet.utilisasi_host_persen }}%</td>
       </tr>
       {% endfor %}
     </tbody>
   </table>
 </div>
+<h3>Sisa ruang alamat</h3>
+{% if hasil.sisa_networks %}
+<ul>
+  {% for network in hasil.sisa_networks %}
+  <li><code>{{ network }}</code></li>
+  {% endfor %}
+</ul>
+{% else %}
+<p>Tidak ada sisa ruang alamat (utilisasi 100%).</p>
+{% endif %}
 {% endif %}
 {% endblock %}

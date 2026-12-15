@@ -10,14 +10,8 @@
 # File berhubungan: router.py, cek_ip.html, meta.py.
 import ipaddress
 
+from tools.IP.classification import is_public_global, klasifikasi_ip
 from tools.IP.my_ip.service import detail_ip_dari_provider
-
-PRIVATE_NETWORKS = (
-    ipaddress.ip_network("10.0.0.0/8"),
-    ipaddress.ip_network("172.16.0.0/12"),
-    ipaddress.ip_network("192.168.0.0/16"),
-    ipaddress.ip_network("fc00::/7"),
-)
 
 
 def kelas_ipv4(ip):
@@ -42,26 +36,24 @@ def cek_ip(teks: str, detail_lookup=None):
     except ValueError as e:
         raise ValueError("IP tidak valid. Masukkan alamat IPv4 atau IPv6.") from e
 
-    is_private = any(ip in network for network in PRIVATE_NETWORKS)
-    if is_private:
-        jenis = "Private"
-    elif ip.is_global:
-        jenis = "Public"
-    else:
-        jenis = "Khusus / non-global"
+    jenis = klasifikasi_ip(ip)
+    publik_global = is_public_global(ip)
 
     hasil = {
         "ip": str(ip),
         "versi": f"IPv{ip.version}",
         "jenis": jenis,
         "kelas": kelas_ipv4(ip),
-        "global": "Ya" if ip.is_global else "Tidak",
-        "loopback": "Ya" if ip.is_loopback else "Tidak",
-        "link_local": "Ya" if ip.is_link_local else "Tidak",
-        "multicast": "Ya" if ip.is_multicast else "Tidak",
+        "global": "Ya" if publik_global else "Tidak",
+        "loopback": "Ya" if jenis == "Loopback" else "Tidak",
+        "link_local": "Ya" if jenis == "Link-local" else "Tidak",
+        "multicast": "Ya" if jenis == "Multicast" else "Tidak",
+        "cgnat": "Ya" if jenis.startswith("CGNAT") else "Tidak",
+        "dokumentasi": "Ya" if jenis.startswith("Dokumentasi") else "Tidak",
+        "fake_ip": "Ya" if jenis.startswith("Fake-IP") else "Tidak",
     }
 
-    if ip.is_global:
+    if publik_global:
         detail = (detail_lookup or detail_ip_dari_provider)(ip)
         hasil.update(detail)
         hasil["negara"] = hasil.pop("negara_provider", "Tidak diketahui")

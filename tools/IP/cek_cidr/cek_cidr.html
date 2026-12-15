@@ -9,7 +9,7 @@
 {% extends "base.html" %}
 {% block content %}
 <h1>Cek IP / CIDR Overlap</h1>
-<p>Periksa apakah satu IP masuk ke tiap CIDR, sekaligus cek overlap antar-CIDR.</p>
+<p>Periksa apakah satu IP masuk ke tiap CIDR, sekaligus cek overlap antar-CIDR. Maksimal 50 baris CIDR.</p>
 
 <form method="POST">
   <div class="ip-form-grid">
@@ -30,11 +30,11 @@
 {% endif %}
 
 {% if hasil %}
-<h2 style="margin-top:24px;">Keanggotaan IP {{ hasil.ip }} ({{ hasil.versi }})</h2>
+<h2 style="margin-top:24px;">Keanggotaan IP {{ hasil.ip }} ({{ hasil.versi }}, {{ hasil.jenis }})</h2>
 <table class="result-table">
-    <tr><td>CIDR</td><td>Status</td></tr>
+    <tr><td>CIDR</td><td>Jenis</td><td>Status</td></tr>
     {% for item in hasil.keanggotaan %}
-    <tr><td>{{ item.cidr }}</td><td>{{ item.status }}</td></tr>
+    <tr><td>{{ item.cidr }}</td><td>{{ item.jenis }}</td><td>{{ item.status }}</td></tr>
     {% endfor %}
 </table>
 

@@ -60,6 +60,7 @@
   <p><strong>Latensi:</strong> {{ hasil.latency_ms }} ms</p>
   <p><strong>Detail:</strong> {{ hasil.detail }}</p>
 </div>
+<p><small>Status Aktif hanya bila body trace memuat exit IP yang valid; HTTP 200 saja tidak cukup. Latensi adalah waktu total termasuk resolusi hostname proxy.</small></p>
 {% endif %}
 {% endblock %}
 
