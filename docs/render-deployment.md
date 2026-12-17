@@ -23,3 +23,14 @@ Catatan keamanan dan konfigurasi:
   store seperti Redis agar batasnya konsisten.
 - Query DoH memakai IP bootstrap resolver dengan SNI hostname asli dan
   `trust_env=False`, jadi tidak mengikuti proxy environment.
+- Dependensi runtime dipin persis di `requirements.txt`; CI GitHub
+  Actions menjalankan suite penuh pada push `main` dan pull request.
+- `GET /health` tersedia untuk health check platform/monitoring:
+  JSON `{"status": "ok", "tools": <jumlah tool>}`, tanpa request
+  eksternal dan tanpa rate limit tool eksternal.
+- Semua respons membawa security header (CSP, nosniff, frame deny,
+  referrer, permissions, COOP/CORP). HSTS hanya dikirim pada request
+  HTTPS, termasuk lewat `X-Forwarded-Proto` dari proxy tepercaya.
+- Halaman error 404/405/422/429/5xx tampil rapi untuk browser dan
+  tetap JSON untuk klien API; `/docs`, `/redoc`, dan `/openapi.json`
+  dimatikan.

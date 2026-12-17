@@ -25,9 +25,9 @@ import time
 from collections import deque
 
 from starlette.middleware.base import BaseHTTPMiddleware
-from starlette.responses import PlainTextResponse
 
 from client_ip import resolve_client_ip, trust_proxy_headers
+from errors import error_response
 
 
 WINDOW_SECONDS = 60
@@ -151,11 +151,8 @@ class ExternalToolRateLimitMiddleware(BaseHTTPMiddleware):
         semaphore = self._semaphores[group]
         acquired = semaphore.acquire(blocking=False) if semaphore else True
         if not acquired:
-            return PlainTextResponse(
-                "Server sedang menangani terlalu banyak request eksternal. "
-                "Tunggu sebentar lalu coba lagi.",
-                status_code=503,
-                headers={"Retry-After": "1"},
+            return error_response(
+                request, 503, headers={"Retry-After": "1"}
             )
 
         try:
@@ -166,9 +163,9 @@ class ExternalToolRateLimitMiddleware(BaseHTTPMiddleware):
             limit = self.limits[group]
 
             if not allowed:
-                return PlainTextResponse(
-                    "Terlalu banyak request. Tunggu sebentar lalu coba lagi.",
-                    status_code=429,
+                return error_response(
+                    request,
+                    429,
                     headers={
                         "Retry-After": str(retry_after),
                         "X-RateLimit-Limit": str(limit),

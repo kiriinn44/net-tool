@@ -133,10 +133,13 @@
 # Jinja2Templates = buat render HTML dari folder templates/
 # scan_tools = dari config.py, buat scan semua tool otomatis
 from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from config import STATIC_DIR, TEMPLATES_DIR, scan_tools
+from errors import register_error_handlers
 from rate_limit import ExternalToolRateLimitMiddleware
+from security_headers import SecurityHeadersMiddleware
 
 # ============================================================================
 # BAGIAN 2: BIKIN APP + DAFTARIN FOLDER STATIC + TEMPLATES
@@ -152,8 +155,18 @@ from rate_limit import ExternalToolRateLimitMiddleware
 #   Artinya: semua HTML ada di folder templates/. Kalau mau render
 #   index.html, cari di folder templates/index.html.
 # ============================================================================
-app = FastAPI(title="Net-Tool")
+# docs/redoc/openapi dimatikan: situs ini untuk pengunjung, bukan API
+# publik, dan halaman docs bawaan memuat script CDN yang akan ditolak
+# CSP security header. Route tool tetap jalan seperti biasa.
+app = FastAPI(
+    title="Net-Tool", docs_url=None, redoc_url=None, openapi_url=None
+)
+# Urutan penting: middleware terakhir yang ditambah adalah yang paling
+# luar. Security header dipasang setelah rate limit agar respons
+# 429/503 dari rate limit ikut mendapat security header.
 app.add_middleware(ExternalToolRateLimitMiddleware)
+app.add_middleware(SecurityHeadersMiddleware)
+register_error_handlers(app)
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 templates = Jinja2Templates(directory=TEMPLATES_DIR)
 
@@ -207,3 +220,21 @@ for r in routers:
 def index(request: Request):
     semua_tool = [item for g in sidebar for item in g["menus"]]
     return templates.TemplateResponse(request, "index.html", {"request": request, "sidebar": sidebar, "tools": semua_tool})
+
+
+# ============================================================================
+# BAGIAN 5: HEALTH CHECK - BUAT MONITORING, BUKAN TOOL
+# ============================================================================
+# ROUTE: GET /health
+# APA: Jawaban JSON ringan {"status": "ok", "tools": <jumlah tool>} untuk
+#   monitoring/uptime checker. Tidak memicu request eksternal, tidak
+#   kena rate limit tool eksternal, dan tidak membocorkan env/path.
+#   Jumlah tool membuktikan auto-discovery berhasil memuat tool.
+# ============================================================================
+@app.get("/health", include_in_schema=False)
+def health():
+    jumlah_tool = sum(len(group["menus"]) for group in sidebar)
+    return JSONResponse(
+        {"status": "ok", "tools": jumlah_tool},
+        headers={"Cache-Control": "no-store"},
+    )
