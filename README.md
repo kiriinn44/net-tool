@@ -10,7 +10,7 @@ memakai modul `ipaddress` Python; tool yang butuh data luar memakai
 DNS-over-HTTPS (DoH) direct, RDAP/RIPEstat, FreeIPAPI, atau Bash.ws
 (khusus DNS Leak Test).
 
-## Daftar tool (14)
+## Daftar tool (15)
 
 | Grup | Tool | URL |
 | --- | --- | --- |
@@ -28,10 +28,11 @@ DNS-over-HTTPS (DoH) direct, RDAP/RIPEstat, FreeIPAPI, atau Bash.ws
 | DNS | DNS Leak Test | `/dns/dns-leak` |
 | DNS | Subdomain Finder | `/dns/subdomain-finder` |
 | Proxy | Cek Proxy | `/proxy/proxy-checker` |
+| Proxy | OpenClash Rule Generator | `/proxy/openclash-rule` |
 
 Selain tool, ada endpoint monitoring:
 
-- `GET /health` — JSON ringan `{"status": "ok", "tools": 14}` untuk
+- `GET /health` — JSON ringan `{"status": "ok", "tools": 15}` untuk
   uptime checker. Tidak memicu request eksternal dan tidak kena rate
   limit tool eksternal.
 

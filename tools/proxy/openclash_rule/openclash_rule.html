@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>OpenClash Rule Generator</h1>
+<p>Buat rule OpenClash dan daftar fake-IP filter dari domain, URL, IP, atau CIDR. Satu entri per baris; baris komentar diawali <code>#</code> diabaikan.</p>
+
+<form method="POST">
+  <div class="ip-form-grid">
+    <div class="ip-form-field">
+      <label>Daftar domain / URL / IP / CIDR</label>
+      <textarea name="daftar" rows="8" maxlength="4096" placeholder="region1.v2.argotunnel.com&#10;+.v2.argotunnel.com&#10;https://www.example.com/path&#10;1.1.1.1&#10;2001:db8::/32" required>{{ daftar }}</textarea>
+    </div>
+    <div class="ip-form-field">
+      <label>Nama grup OpenClash</label>
+      <input name="grup" value="{{ grup }}" maxlength="64" placeholder="Bypass" required>
+    </div>
+    <div class="ip-form-field">
+      <label>Mode domain</label>
+      <select name="mode_domain">
+        {% for mode in modes %}
+        <option value="{{ mode }}" {% if mode_domain == mode %}selected{% endif %}>{{ mode }}</option>
+        {% endfor %}
+      </select>
+    </div>
+  </div>
+  <button type="submit">Buat Rule</button>
+</form>
+
+{% if error %}
+<p style="color:#fca5a5; margin-top:16px;">{{ error }}</p>
+{% endif %}
+
+{% if hasil %}
+<h2 style="margin-top:24px;">Hasil ({{ hasil.jumlah_rule }} rule)</h2>
+
+{% if hasil.peringatan %}
+<ul>
+  {% for item in hasil.peringatan %}
+  <li>{{ item }}</li>
+  {% endfor %}
+</ul>
+{% endif %}
+
+{% if hasil.custom_rules_text %}
+<h3>Custom rules OpenClash</h3>
+<p><small>Untuk <code>custom/openclash_custom_rules.list</code>. Formatnya memakai dash di awal tiap rule.</small></p>
+<pre>{{ hasil.custom_rules_text }}</pre>
+
+<h3>Rule polos</h3>
+<p><small>Versi tanpa dash, untuk tempat yang meminta rule Mihomo polos.</small></p>
+<pre>{{ hasil.plain_rules_text }}</pre>
+{% else %}
+<p>Tidak ada rule valid yang dihasilkan.</p>
+{% endif %}
+
+{% if hasil.fake_ip_filter_text %}
+<h3>Fake-IP filter (.list)</h3>
+<p><small>Untuk <code>custom/openclash_custom_fake_filter.list</code> atau kotak Fake-IP-Filter: polos, tanpa dash dan tanpa petik. Daftar ini membuat hostname mendapat IP asli dari DNS.</small></p>
+<pre>{{ hasil.fake_ip_filter_text }}</pre>
+
+<h3>Fake-IP filter YAML Mihomo</h3>
+<p><small>Hanya untuk YAML Mihomo langsung; bentuk dash + petik ini jangan dipakai di file <code>.list</code>.</small></p>
+<pre>{{ hasil.fake_ip_yaml }}</pre>
+{% endif %}
+
+{% if hasil.ditolak %}
+<h3>Baris ditolak</h3>
+<table class="result-table">
+  <tr><td>Baris</td><td>Alasan</td></tr>
+  {% for item in hasil.ditolak %}
+  <tr><td>{{ item.baris }}</td><td>{{ item.alasan }}</td></tr>
+  {% endfor %}
+</table>
+{% endif %}
+
+<p><small>Rule grup mengatur jalur koneksi sesudah DNS, sedangkan fake-IP filter mengatur jawaban DNS; keduanya beda fungsi. <code>no-resolve</code> pada rule IP berarti OpenClash tidak memaksa resolve domain hanya untuk mencocokkan rule IP, penting di mode fake-IP.</small></p>
+{% endif %}
+{% endblock %}
