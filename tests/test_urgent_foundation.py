@@ -24,13 +24,13 @@ from tools.proxy.proxy_checker.service_proxy_checker import cek_proxy
 client = TestClient(app)
 
 
-def test_contract_fourteen_tools_sidebar_home_and_routes():
+def test_contract_fifteen_tools_sidebar_home_and_routes():
     sidebar, routers = scan_tools()
     tools = [item for group in sidebar for item in group["menus"]]
     urls = [item["url"] for item in tools]
 
-    assert len(tools) == 14
-    assert len(routers) == 14
+    assert len(tools) == 15
+    assert len(routers) == 15
     assert len(urls) == len(set(urls))
 
     home = client.get("/")
