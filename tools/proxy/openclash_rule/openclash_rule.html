@@ -3,19 +3,19 @@
 <h1>OpenClash Rule Generator</h1>
 <p>Buat rule OpenClash dan daftar fake-IP filter dari domain, URL, IP, atau CIDR. Satu entri per baris; baris komentar diawali <code>#</code> diabaikan.</p>
 
-<form method="POST">
-  <div class="ip-form-grid">
-    <div class="ip-form-field">
-      <label>Daftar domain / URL / IP / CIDR</label>
-      <textarea name="daftar" rows="8" maxlength="4096" placeholder="region1.v2.argotunnel.com&#10;+.v2.argotunnel.com&#10;https://www.example.com/path&#10;1.1.1.1&#10;2001:db8::/32" required>{{ daftar }}</textarea>
+<form class="openclash-rule-form" method="POST">
+  <div class="openclash-rule-field openclash-rule-field-full">
+    <label for="openclash-rule-daftar">Daftar domain / URL / IP / CIDR</label>
+    <textarea id="openclash-rule-daftar" name="daftar" rows="8" maxlength="4096" placeholder="region1.v2.argotunnel.com&#10;+.v2.argotunnel.com&#10;https://www.example.com/path&#10;1.1.1.1&#10;2001:db8::/32" required>{{ daftar }}</textarea>
+  </div>
+  <div class="openclash-rule-options">
+    <div class="openclash-rule-field">
+      <label for="openclash-rule-grup">Nama grup OpenClash</label>
+      <input id="openclash-rule-grup" name="grup" value="{{ grup }}" maxlength="64" placeholder="Bypass" required>
     </div>
-    <div class="ip-form-field">
-      <label>Nama grup OpenClash</label>
-      <input name="grup" value="{{ grup }}" maxlength="64" placeholder="Bypass" required>
-    </div>
-    <div class="ip-form-field">
-      <label>Mode domain</label>
-      <select name="mode_domain">
+    <div class="openclash-rule-field">
+      <label for="openclash-rule-mode-domain">Mode domain</label>
+      <select id="openclash-rule-mode-domain" name="mode_domain">
         {% for mode in modes %}
         <option value="{{ mode }}" {% if mode_domain == mode %}selected{% endif %}>{{ mode }}</option>
         {% endfor %}
