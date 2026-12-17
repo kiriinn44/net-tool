@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -108,3 +110,26 @@ def test_route_get_dan_post_escape_input():
     assert "+.region1.v2.argotunnel.com" in response.text
     assert "<script>alert(1)</script>" not in response.text
     assert "&lt;script&gt;alert(1)&lt;/script&gt;" in response.text
+
+def test_layout_form_openclash_rule_rapi_dan_label_terhubung():
+    halaman = client.get("/proxy/openclash-rule")
+    assert halaman.status_code == 200
+    teks = halaman.text
+
+    assert 'class="openclash-rule-form"' in teks
+    assert 'class="openclash-rule-field openclash-rule-field-full"' in teks
+    assert 'class="openclash-rule-options"' in teks
+    assert teks.index('name="daftar"') < teks.index('name="grup"') < teks.index('name="mode_domain"')
+    for field_id in (
+        "openclash-rule-daftar",
+        "openclash-rule-grup",
+        "openclash-rule-mode-domain",
+    ):
+        assert f'for="{field_id}"' in teks
+        assert f'id="{field_id}"' in teks
+
+    css = Path("static/style.css").read_text(encoding="utf-8")
+    assert ".card form.openclash-rule-form .openclash-rule-options" in css
+    assert "grid-template-columns: repeat(2, minmax(0, 1fr))" in css
+    assert "@media (max-width: 640px)" in css
+

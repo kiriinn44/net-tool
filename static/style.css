@@ -120,6 +120,13 @@ td:first-child { color: #cbd5e1; width: 35%; }
 .dns-record-types td:first-child { width: 80px; }
 .dns-record-types td:last-child { overflow-wrap: anywhere; }
 .vlsm-textarea { width: 100%; min-height: 140px; box-sizing: border-box; resize: vertical; }
+.card form.openclash-rule-form .openclash-rule-field { width: auto; min-width: 0; margin: 0 0 14px; }
+.card form.openclash-rule-form .openclash-rule-field-full textarea { width: 100%; min-height: 180px; }
+.card form.openclash-rule-form .openclash-rule-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(10px, 1.5vw, 18px); align-items: start; width: 100%; margin: 0 0 14px; }
+.card form.openclash-rule-form .openclash-rule-options .openclash-rule-field { margin: 0; }
+.card form.openclash-rule-form .openclash-rule-options input,
+.card form.openclash-rule-form .openclash-rule-options select { display: block; width: 100%; height: 46px; min-width: 0; box-sizing: border-box; padding: 10px 14px; border: 1px solid #334155; border-radius: 12px; background: var(--input-bg); color: white; font: inherit; line-height: 1.2; }
+.card form.openclash-rule-form .openclash-rule-options select:focus { border-color: #38bdf8; outline: none; }
 .vlsm-results table { min-width: 820px; table-layout: auto; }
 .vlsm-results th, .vlsm-results td { padding: clamp(10px, 1vw, 12px) clamp(12px, 1.3vw, 16px); text-align: left; }
 .vlsm-results th { color: #cbd5e1; border-bottom: 1px solid #334155; }
@@ -165,6 +172,9 @@ td:first-child { color: #cbd5e1; width: 35%; }
 
 @media (max-width: 420px) {
   .card form > .ip-form-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+  .card form.openclash-rule-form .openclash-rule-options { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 540px) {
   .card form.dns-tool-form .dns-tool-form-row { align-items: stretch; flex-direction: column; }
