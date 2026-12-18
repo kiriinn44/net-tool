@@ -88,6 +88,15 @@ _ICON_BODIES = {
         '<rect x="4" y="13" width="16" height="7" rx="2"/>'
         '<path d="M7 7.5h.01M7 16.5h.01"/>'
     ),
+    "lock": (
+        '<rect x="5" y="10" width="14" height="10" rx="2"/>'
+        '<path d="M8 10V7a4 4 0 0 1 8 0v3"/>'
+        '<path d="M12 14v2"/>'
+    ),
+    "list": (
+        '<path d="M9 6h11M9 12h11M9 18h11"/>'
+        '<path d="M4 6h.01M4 12h.01M4 18h.01"/>'
+    ),
     "settings": (
         '<circle cx="12" cy="12" r="3"/>'
         '<path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3'

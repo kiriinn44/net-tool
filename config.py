@@ -168,16 +168,26 @@ def scan_tools():
     if not routers:
         raise RuntimeError(f"Tidak ada tool yang ditemukan di {TOOLS_DIR}.")
 
+    parent_order = {"IP": 0, "DNS": 1, "Proxy": 2, "Web": 3}
+
+    def parent_key(parent_name):
+        return (parent_order.get(parent_name, len(parent_order)), parent_name)
+
     sidebar = []
     for group_name in sorted(groups.keys()):
-        items = sorted(groups[group_name], key=lambda x: (x["order"], x["nama"]))
+        items = sorted(
+            groups[group_name],
+            key=lambda x: (
+                parent_key(x.get("parent") or ""),
+                x["order"],
+                x["nama"],
+            ),
+        )
         parents = {}
         for item in items:
             parents.setdefault(item.get("parent") or "", []).append(item)
         parent_list = []
-        for parent_name in sorted(
-            parents.keys(), key=lambda p: (0 if p == "IP" else 1, p)
-        ):
+        for parent_name in sorted(parents.keys(), key=parent_key):
             parent_list.append({"parent": parent_name, "menus": parents[parent_name]})
         sidebar.append({"grup": group_name, "parents": parent_list, "menus": items})
     return sidebar, routers

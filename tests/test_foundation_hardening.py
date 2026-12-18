@@ -65,7 +65,7 @@ def test_hsts_only_on_https_or_trusted_forwarded_proto():
 
 def test_health_is_light_json_with_tool_count():
     sidebar, _routers = scan_tools()
-    expected_tools = 15
+    expected_tools = 17
     assert sum(len(group["menus"]) for group in sidebar) == expected_tools
 
     response = client.get("/health")

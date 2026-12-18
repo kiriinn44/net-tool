@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>SSL Certificate Checker</h1>
+<p>Periksa sertifikat HTTPS sebuah domain pada port standar 443: masa berlaku, penerbit, SAN, TLS, dan kepercayaan sertifikat.</p>
+
+<form method="POST">
+  <div>
+    <label for="ssl-target">Domain atau URL https</label>
+    <input id="ssl-target" name="target" value="{{ target }}" maxlength="2048" placeholder="contoh.com atau https://contoh.com" required>
+  </div>
+  <button type="submit">Periksa Sertifikat</button>
+</form>
+
+{% if error %}
+<p style="color:#fca5a5; margin-top:16px;">{{ error }}</p>
+{% endif %}
+
+{% if hasil %}
+<div class="dns-tool-status {{ hasil.status_class }}">Status: {{ hasil.status }} — {{ hasil.verification_status }}</div>
+{% if hasil.verification_detail %}<p><small>{{ hasil.verification_detail }}</small></p>{% endif %}
+{% if hasil.problems %}
+<ul>{% for item in hasil.problems %}<li>{{ item }}</li>{% endfor %}</ul>
+{% endif %}
+{% if hasil.warnings %}
+<ul>{% for item in hasil.warnings %}<li>{{ item }}</li>{% endfor %}</ul>
+{% endif %}
+
+<h2 style="margin-top:24px;">Koneksi TLS</h2>
+<table class="result-table">
+  <tr><td>Hostname</td><td>{{ hasil.host_display }}{% if hasil.host_display != hasil.host %} ({{ hasil.host }}){% endif %}</td></tr>
+  <tr><td>IP terhubung</td><td>{{ hasil.connected_ip }}:{{ hasil.port }}</td></tr>
+  <tr><td>Versi TLS</td><td>{{ hasil.tls_version or "Tidak diketahui" }}</td></tr>
+  <tr><td>Cipher</td><td>{{ hasil.cipher or "Tidak diketahui" }}{% if hasil.cipher_bits %} ({{ hasil.cipher_bits }} bit){% endif %}</td></tr>
+  <tr><td>ALPN</td><td>{{ hasil.alpn or "Tidak dipilih server" }}</td></tr>
+</table>
+
+<h2 style="margin-top:24px;">Sertifikat</h2>
+<table class="result-table">
+  <tr><td>Subjek</td><td>{{ hasil.certificate.subject }}</td></tr>
+  <tr><td>Penerbit</td><td>{{ hasil.certificate.issuer }}</td></tr>
+  <tr><td>SAN DNS</td><td>{{ hasil.certificate.san_dns | join(", ") if hasil.certificate.san_dns else "Tidak ada" }}</td></tr>
+  <tr><td>SAN IP</td><td>{{ hasil.certificate.san_ip | join(", ") if hasil.certificate.san_ip else "Tidak ada" }}</td></tr>
+  <tr><td>Hostname cocok</td><td>{{ "Ya" if hasil.certificate.hostname_matches else "Tidak" }}</td></tr>
+  <tr><td>Berlaku mulai</td><td>{{ hasil.certificate.not_before.wib }}<br><small>{{ hasil.certificate.not_before.utc }}</small></td></tr>
+  <tr><td>Berlaku sampai</td><td>{{ hasil.certificate.not_after.wib }}<br><small>{{ hasil.certificate.not_after.utc }}</small></td></tr>
+  <tr><td>Sisa masa berlaku</td><td>{% if hasil.certificate.expired %}Sudah kedaluwarsa{% else %}{{ hasil.certificate.days_left }} hari{% endif %}</td></tr>
+  <tr><td>Serial</td><td>{{ hasil.certificate.serial_hex }}<br><small>{{ hasil.certificate.serial_decimal }}</small></td></tr>
+  <tr><td>Fingerprint SHA-256</td><td>{{ hasil.certificate.fingerprint_sha256 }}</td></tr>
+  <tr><td>Algoritma tanda tangan</td><td>{{ hasil.certificate.signature_algorithm }}</td></tr>
+  <tr><td>Kunci publik</td><td>{{ hasil.certificate.public_key }}</td></tr>
+</table>
+<p><small>Hasil ini menilai sertifikat leaf dan satu handshake TLS dari NET-TOOL, bukan skor keamanan website secara menyeluruh. Hostname di-resolve lewat DoH direct dan koneksi hanya ke IP publik tervalidasi pada port 443.</small></p>
+{% endif %}
+{% endblock %}

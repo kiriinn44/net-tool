@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>HTTP Header Checker</h1>
+<p>Lihat status, redirect, dan header respons sebuah URL. Domain polos memakai HTTPS; hanya port standar 80/443 yang diperiksa.</p>
+
+<form method="POST">
+  <div>
+    <label for="http-target">URL atau domain</label>
+    <input id="http-target" name="target" value="{{ target }}" maxlength="2048" placeholder="contoh.com atau https://contoh.com/path" required>
+  </div>
+  <button type="submit">Periksa Header</button>
+</form>
+
+{% if error %}
+<p style="color:#fca5a5; margin-top:16px;">{{ error }}</p>
+{% endif %}
+
+{% if hasil %}
+{% if hasil.error %}<p style="color:#fca5a5; margin-top:16px;">{{ hasil.error }}</p>{% endif %}
+<h2 style="margin-top:24px;">Hasil akhir</h2>
+<table class="result-table">
+  <tr><td>URL awal</td><td>{{ hasil.initial_url }}</td></tr>
+  <tr><td>URL final</td><td>{{ hasil.final_url }}</td></tr>
+  <tr><td>Status</td><td>{{ hasil.final.protocol }} {{ hasil.final.status_code }} {{ hasil.final.reason }}</td></tr>
+  <tr><td>IP terhubung</td><td>{{ hasil.final.connected_ip }}</td></tr>
+  <tr><td>Redirect</td><td>{{ hasil.redirect_count }} hop</td></tr>
+  <tr><td>Waktu respons final</td><td>{{ hasil.final.elapsed_ms }} ms</td></tr>
+  <tr><td>Waktu total</td><td>{{ hasil.total_elapsed_ms }} ms</td></tr>
+</table>
+
+{% if hasil.hops | length > 1 %}
+<h2 style="margin-top:24px;">Rantai redirect</h2>
+<div class="dns-tool-results">
+<table>
+  <thead><tr><th>URL</th><th>Status</th><th>IP</th><th>Waktu</th></tr></thead>
+  <tbody>
+  {% for hop in hasil.hops %}
+    <tr><td>{{ hop.url }}</td><td>{{ hop.status_code }} {{ hop.reason }}</td><td>{{ hop.connected_ip }}</td><td>{{ hop.elapsed_ms }} ms</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endif %}
+
+<h2 style="margin-top:24px;">Ringkasan keamanan header</h2>
+<div class="dns-tool-results">
+<table>
+  <thead><tr><th>Header</th><th>Status</th><th>Penjelasan</th></tr></thead>
+  <tbody>
+  {% for item in hasil.security_summary %}
+    <tr><td>{{ item.name }}</td><td>{{ item.status }}</td><td>{{ item.detail }}{% if item.value %}<br><small>{{ item.value }}</small>{% endif %}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<p><small>Header yang tidak ada bukan otomatis berarti website tidak aman; kebutuhan tiap website berbeda. Ringkasan ini tidak memberi skor huruf.</small></p>
+
+<h2 style="margin-top:24px;">Semua header respons final</h2>
+<div class="dns-tool-results">
+<table>
+  <thead><tr><th>Nama</th><th>Nilai</th></tr></thead>
+  <tbody>
+  {% for header in hasil.final.headers_display %}
+    <tr><td>{{ header.name }}</td><td>{{ header.value }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<p><small>Nilai Set-Cookie disamarkan; hanya nama dan atribut keamanannya yang ditampilkan. Permintaan memakai GET HTTP/1.1 dan koneksi ditutup sesudah header diterima, jadi header HTTP/2 dapat berbeda.</small></p>
+{% endif %}
+{% endblock %}

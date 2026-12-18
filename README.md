@@ -7,10 +7,11 @@ menambah folder, bukan mengedit file pusat.
 
 Tidak ada database, login, atau session server. Tool hitung lokal
 memakai modul `ipaddress` Python; tool yang butuh data luar memakai
-DNS-over-HTTPS (DoH) direct, RDAP/RIPEstat, FreeIPAPI, atau Bash.ws
-(khusus DNS Leak Test).
+DNS-over-HTTPS (DoH) direct, RDAP/RIPEstat, FreeIPAPI, Bash.ws
+(khusus DNS Leak Test), atau koneksi TLS/HTTP langsung ke IP publik
+tervalidasi (tool Web).
 
-## Daftar tool (15)
+## Daftar tool (17)
 
 | Grup | Tool | URL |
 | --- | --- | --- |
@@ -29,10 +30,12 @@ DNS-over-HTTPS (DoH) direct, RDAP/RIPEstat, FreeIPAPI, atau Bash.ws
 | DNS | Subdomain Finder | `/dns/subdomain-finder` |
 | Proxy | Cek Proxy | `/proxy/proxy-checker` |
 | Proxy | OpenClash Rule Generator | `/proxy/openclash-rule` |
+| Web | SSL Certificate Checker | `/web/ssl-certificate-checker` |
+| Web | HTTP Header Checker | `/web/http-header-checker` |
 
 Selain tool, ada endpoint monitoring:
 
-- `GET /health` — JSON ringan `{"status": "ok", "tools": 15}` untuk
+- `GET /health` — JSON ringan `{"status": "ok", "tools": 17}` untuk
   uptime checker. Tidak memicu request eksternal dan tidak kena rate
   limit tool eksternal.
 
@@ -94,6 +97,7 @@ security_headers.py Security header (CSP, nosniff, frame, HSTS kondisional)
 errors.py          Halaman/respons error 404/405/422/429/5xx (HTML/JSON)
 client_ip.py       Identitas IP klien di belakang proxy tepercaya
 external_limits.py Deadline total + batas ukuran respons eksternal
+tools/Web/web_common.py Resolusi DoH + validasi IP + koneksi pinned tool Web
 templates/         base.html (kerangka + sidebar), index.html, error.html
 static/            style.css
 tools/<Grup>/<tool>/
@@ -130,7 +134,7 @@ startup gagal dengan pesan jelas, bukan hilang diam-diam dari sidebar.
    atau SVG mentah. Nama yang tersedia: `home`, `globe`, `calculator`,
    `list-range`, `arrow-left-right`, `scan-search`, `file-search`,
    `layout-grid`, `layers`, `search`, `network`, `rotate-ccw`, `shield`,
-   `git-branch`, `server`, dan `settings`. Nama tidak dikenal membuat
+   `git-branch`, `server`, `lock`, `list`, dan `settings`. Nama tidak dikenal membuat
    startup gagal dengan pesan jelas (fail-fast). Untuk ikon baru,
    tambahkan glyph outline 24x24 ke registry yang sama agar ukuran dan
    ketebalan stroke sidebar tetap seragam.
@@ -186,6 +190,16 @@ gunakan shared store (mis. Redis) agar batasnya konsisten.
   proxy.
 - Request keluar memakai HTTPX `trust_env=False` agar tidak mengikuti
   proxy environment dan tidak terkontaminasi fake-IP DNS sistem.
+- Tool Web hanya menghubungi port standar 443 (SSL) atau 80/443
+  (HTTP Header). Hostname di-resolve lewat DoH direct, semua IP hasil
+  harus unicast global, lalu socket terhubung ke IP tervalidasi dengan
+  SNI/Host hostname asli. IP private/non-global, hasil DNS campuran,
+  kredensial URL, dan redirect ke target tidak aman diblokir.
+- SSL Certificate Checker memakai `cryptography` untuk membaca detail
+  sertifikat leaf, termasuk yang expired/self-signed/mismatch, lalu
+  memverifikasi kepercayaan pada handshake terpisah. HTTP Header
+  Checker memakai GET HTTP/1.1, membaca header saja dengan cap ukuran,
+  mengikuti maksimal lima redirect manual, dan menyamarkan nilai cookie.
 - Deployment Render: lihat [docs/render-deployment.md](docs/render-deployment.md).
   Start command dari `Procfile`:
   `uvicorn main:app --host 0.0.0.0 --port $PORT`.
