@@ -97,6 +97,11 @@ _ICON_BODIES = {
         '<path d="M9 6h11M9 12h11M9 18h11"/>'
         '<path d="M4 6h.01M4 12h.01M4 18h.01"/>'
     ),
+    "plug": (
+        '<path d="M9 2v5M15 2v5"/>'
+        '<path d="M6 7h12v4a6 6 0 0 1-12 0z"/>'
+        '<path d="M12 17v5"/>'
+    ),
     "settings": (
         '<circle cx="12" cy="12" r="3"/>'
         '<path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3'

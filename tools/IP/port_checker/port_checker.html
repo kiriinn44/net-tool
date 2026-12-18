@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Port Checker</h1>
+<p>Periksa port TCP target publik dari lokasi server NET-TOOL. Maksimal 20 port unik, 4 IP, dan 40 percobaan koneksi per submit.</p>
+
+<form method="POST" class="port-checker-form">
+  <div>
+    <label for="port-target">Hostname, IP publik, atau URL</label>
+    <input id="port-target" name="target" value="{{ target }}" maxlength="2048" placeholder="contoh.com, 1.1.1.1, atau https://contoh.com" required>
+  </div>
+
+  <fieldset class="port-presets">
+    <legend>Port umum</legend>
+    <div class="port-preset-grid">
+      {% for port, service in common_ports %}
+      <label class="port-preset">
+        <input type="checkbox" name="preset_ports" value="{{ port }}" {% if port in selected_ports %}checked{% endif %}>
+        <span><strong>{{ port }}</strong> {{ service }}</span>
+      </label>
+      {% endfor %}
+    </div>
+  </fieldset>
+
+  <div>
+    <label for="manual-ports">Port manual atau range (opsional)</label>
+    <input id="manual-ports" name="manual_ports" value="{{ manual_ports }}" maxlength="256" placeholder="22,80,443,8000-8010">
+    <p><small>Preset dan port manual digabung lalu dideduplikasi. Port pada URL atau bentuk host:port ikut diperiksa.</small></p>
+  </div>
+
+  <button type="submit">Periksa Port</button>
+</form>
+
+{% if error %}
+<p style="color:#fca5a5; margin-top:16px;">{{ error }}</p>
+{% endif %}
+
+{% if hasil %}
+<h2 style="margin-top:24px;">Hasil untuk {{ hasil.host_display }}</h2>
+<table class="result-table">
+  <tr><td>Ringkasan</td><td>{{ hasil.open_count }} terbuka dari {{ hasil.total_count }} percobaan</td></tr>
+  <tr><td>IP hasil resolusi</td><td>{{ hasil.resolved_ips | join(", ") }}</td></tr>
+  <tr><td>IP diperiksa</td><td>{{ hasil.checked_ips | join(", ") }}</td></tr>
+  {% if hasil.unchecked_ips %}
+  <tr><td>IP tidak diperiksa</td><td>{{ hasil.unchecked_ips | join(", ") }}<br><small>Dibatasi maksimal 4 IP dan 40 percobaan koneksi per submit.</small></td></tr>
+  {% endif %}
+  <tr><td>Waktu total</td><td>{{ hasil.elapsed_ms }} ms</td></tr>
+</table>
+
+<div class="port-results">
+<table>
+  <thead>
+    <tr><th>IP</th><th>Port</th><th>Layanan umum</th><th>Status</th><th>Latensi</th></tr>
+  </thead>
+  <tbody>
+    {% for row in hasil.rows %}
+    <tr>
+      <td>{{ row.ip }}</td>
+      <td>{{ row.port }}/tcp</td>
+      <td>{{ row.service }}</td>
+      <td><span class="port-status port-status-{{ row.status }}">{{ row.status_label }}</span></td>
+      <td>{{ row.latency_ms }} ms</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+
+<p><small>Hasil berasal dari lokasi server NET-TOOL, bukan dari jaringan pengunjung. Port terbuka hanya berarti target menerima koneksi TCP; itu tidak membuktikan layanan tertentu berjalan atau aman. Nama layanan berdasarkan nomor port umum, bukan identifikasi banner. Timeout/tidak merespons dapat disebabkan firewall, filtering, routing, atau target yang tidak menjawab, jadi tidak selalu berarti filtered secara pasti.</small></p>
+{% endif %}
+{% endblock %}

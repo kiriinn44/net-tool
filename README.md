@@ -9,9 +9,9 @@ Tidak ada database, login, atau session server. Tool hitung lokal
 memakai modul `ipaddress` Python; tool yang butuh data luar memakai
 DNS-over-HTTPS (DoH) direct, RDAP/RIPEstat, FreeIPAPI, Bash.ws
 (khusus DNS Leak Test), atau koneksi TLS/HTTP langsung ke IP publik
-tervalidasi (tool Web).
+tervalidasi (tool Web dan Port Checker).
 
-## Daftar tool (17)
+## Daftar tool (18)
 
 | Grup | Tool | URL |
 | --- | --- | --- |
@@ -23,6 +23,7 @@ tervalidasi (tool Web).
 | IP | My Public IP | `/ip/my-ip` |
 | IP | VLSM / Subnet Planner | `/ip/vlsm-planner` |
 | IP | Cek IP / CIDR Overlap | `/ip/cek-cidr` |
+| IP | Port Checker | `/ip/port-checker` |
 | DNS | DNS Lookup | `/dns/dns-lookup` |
 | DNS | Cek Propagasi DNS | `/dns/dns-propagation` |
 | DNS | Reverse DNS Lookup | `/dns/reverse-dns` |
@@ -35,7 +36,7 @@ tervalidasi (tool Web).
 
 Selain tool, ada endpoint monitoring:
 
-- `GET /health` — JSON ringan `{"status": "ok", "tools": 17}` untuk
+- `GET /health` — JSON ringan `{"status": "ok", "tools": 18}` untuk
   uptime checker. Tidak memicu request eksternal dan tidak kena rate
   limit tool eksternal.
 
@@ -134,7 +135,7 @@ startup gagal dengan pesan jelas, bukan hilang diam-diam dari sidebar.
    atau SVG mentah. Nama yang tersedia: `home`, `globe`, `calculator`,
    `list-range`, `arrow-left-right`, `scan-search`, `file-search`,
    `layout-grid`, `layers`, `search`, `network`, `rotate-ccw`, `shield`,
-   `git-branch`, `server`, `lock`, `list`, dan `settings`. Nama tidak dikenal membuat
+   `git-branch`, `server`, `lock`, `list`, `plug`, dan `settings`. Nama tidak dikenal membuat
    startup gagal dengan pesan jelas (fail-fast). Untuk ikon baru,
    tambahkan glyph outline 24x24 ke registry yang sama agar ukuran dan
    ketebalan stroke sidebar tetap seragam.
@@ -195,6 +196,11 @@ gunakan shared store (mis. Redis) agar batasnya konsisten.
   harus unicast global, lalu socket terhubung ke IP tervalidasi dengan
   SNI/Host hostname asli. IP private/non-global, hasil DNS campuran,
   kredensial URL, dan redirect ke target tidak aman diblokir.
+- Port Checker hanya melakukan TCP connect check (tanpa banner grabbing,
+  payload protokol, atau UDP) ke IP publik tervalidasi hasil DoH direct.
+  Per submit maksimal 20 port unik, 4 IP, dan 40 percobaan koneksi;
+  target private/non-global dan hasil DNS campuran diblokir, dan tool
+  ini masuk rate limit kelompok heavy.
 - SSL Certificate Checker memakai `cryptography` untuk membaca detail
   sertifikat leaf, termasuk yang expired/self-signed/mismatch, lalu
   memverifikasi kepercayaan pada handshake terpisah. HTTP Header
