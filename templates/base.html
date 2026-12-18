@@ -14,37 +14,37 @@
   <aside class="sidebar" id="site-sidebar" aria-label="Navigasi utama">
     <!-- sidebar: Menu kiri, muncul di semua halaman -->
     <div class="sidebar-header">
-      <h2><span class="sidebar-brand-icon" aria-hidden="true">🌐</span><span class="sidebar-label">NET-TOOL</span></h2>
+      <h2><span class="sidebar-brand-icon" aria-hidden="true">{{ brand_icon_svg }}</span><span class="sidebar-label">NET-TOOL</span></h2>
       <button type="button" class="sidebar-toggle" aria-label="Lipat sidebar" title="Lipat sidebar" aria-controls="site-sidebar">
         <span aria-hidden="true">☰</span>
       </button>
     </div>
     <p class="sidebar-sub">Belajar Jaringan & Security</p>
-    <a href="/" class="menu-home" title="Home" aria-label="Home"><span class="sidebar-icon" aria-hidden="true">🏠</span><span class="sidebar-label">Home</span></a>
+    <a href="/" class="menu-home" title="Home" aria-label="Home"><span class="sidebar-icon" aria-hidden="true">{{ home_icon_svg }}</span><span class="sidebar-label">Home</span></a>
     <!-- sidebar di bawah ini otomatis dari config.py, bukan ditulis manual. Tambah tool = tambah folder + meta.py, sidebar nambah sendiri -->
     {% if sidebar %}
       {% for g in sidebar %}
         <details open>
           <!-- details open: Grup yang bisa dibuka tutup, open = default terbuka. summary = judul grup, misal Tool -->
-          <summary title="{{ g.grup }}" aria-label="{{ g.grup }}"><span class="sidebar-icon" aria-hidden="true">•</span><span class="sidebar-label">{{ g.grup }}</span></summary>
+          <summary title="{{ g.grup }}" aria-label="{{ g.grup }}"><span class="sidebar-label">{{ g.grup }}</span></summary>
           {% if g.parents %}
             {% set group_index = loop.index %}
             {% for p in g.parents %}
               {% if p.parent %}
               {% set submenu_id = "sidebar-submenu-" ~ group_index ~ "-" ~ loop.index %}
               <button type="button" class="sidebar-group-btn" data-group="{{ g.grup }}:{{ p.parent }}" title="{{ p.parent }}" aria-label="{{ p.parent }}" aria-expanded="false" aria-controls="{{ submenu_id }}">
-                <span class="sidebar-icon" aria-hidden="true">•</span><span class="sidebar-label">{{ p.parent }}</span>
+                <span class="sidebar-label">{{ p.parent }}</span>
                 <span class="sidebar-arrow" aria-hidden="true">›</span>
               </button>
               <div class="sidebar-submenu" id="{{ submenu_id }}">
                 {% for item in p.menus %}
-                <a href="{{ item.url }}" title="{{ item.nama }}" aria-label="{{ item.nama }}" class="{% if request.url.path == item.url %}active{% endif %}"><span class="sidebar-icon" aria-hidden="true">{{ item.icon }}</span><span class="sidebar-label">{{ item.nama }}</span></a>
+                <a href="{{ item.url }}" title="{{ item.nama }}" aria-label="{{ item.nama }}" class="{% if request.url.path == item.url %}active{% endif %}"><span class="sidebar-icon" aria-hidden="true">{{ item.icon_svg }}</span><span class="sidebar-label">{{ item.nama }}</span></a>
                 {% endfor %}
               </div>
               {% else %}
               <div class="sidebar-submenu open">
                 {% for item in p.menus %}
-                <a href="{{ item.url }}" title="{{ item.nama }}" aria-label="{{ item.nama }}" class="{% if request.url.path == item.url %}active{% endif %}"><span class="sidebar-icon" aria-hidden="true">{{ item.icon }}</span><span class="sidebar-label">{{ item.nama }}</span></a>
+                <a href="{{ item.url }}" title="{{ item.nama }}" aria-label="{{ item.nama }}" class="{% if request.url.path == item.url %}active{% endif %}"><span class="sidebar-icon" aria-hidden="true">{{ item.icon_svg }}</span><span class="sidebar-label">{{ item.nama }}</span></a>
                 {% endfor %}
               </div>
               {% endif %}
@@ -52,7 +52,7 @@
           {% else %}
             <div class="sidebar-submenu open">
               {% for item in g.menus %}
-              <a href="{{ item.url }}" title="{{ item.nama }}" aria-label="{{ item.nama }}" class="{% if request.url.path == item.url %}active{% endif %}"><span class="sidebar-icon" aria-hidden="true">{{ item.icon }}</span><span class="sidebar-label">{{ item.nama }}</span></a>
+              <a href="{{ item.url }}" title="{{ item.nama }}" aria-label="{{ item.nama }}" class="{% if request.url.path == item.url %}active{% endif %}"><span class="sidebar-icon" aria-hidden="true">{{ item.icon_svg }}</span><span class="sidebar-label">{{ item.nama }}</span></a>
               {% endfor %}
             </div>
           {% endif %}

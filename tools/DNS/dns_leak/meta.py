@@ -2,5 +2,5 @@ NAMA = "DNS Leak Test"
 URL = "/dns/dns-leak"
 GROUP = "Tool"
 PARENT = "DNS"
-ICON = "•"
+ICON = "shield"
 ORDER = 4

@@ -12,6 +12,8 @@ from functools import lru_cache
 from fastapi import APIRouter
 from fastapi.templating import Jinja2Templates
 
+from icons import SIDEBAR_ICON_NAMES, sidebar_icon_svg
+
 
 PROJECT_ROOT = Path(__file__).resolve().parent
 TOOLS_DIR = PROJECT_ROOT / "tools"
@@ -72,6 +74,12 @@ def _validate_metadata(meta_mod, tool_dir):
             raise ValueError(f"Metadata {field} {tool_dir} harus berupa teks.")
     if not nama.strip() or not group.strip():
         raise ValueError(f"Metadata NAMA/GROUP {tool_dir} tidak boleh kosong.")
+    if icon not in SIDEBAR_ICON_NAMES:
+        pilihan = ", ".join(sorted(SIDEBAR_ICON_NAMES))
+        raise ValueError(
+            f"Metadata ICON {tool_dir} tidak dikenal: {icon!r}. "
+            f"Pilih salah satu nama ikon registry: {pilihan}."
+        )
     if isinstance(order, bool) or not isinstance(order, int):
         raise ValueError(f"Metadata ORDER {tool_dir} harus berupa bilangan bulat.")
 
@@ -93,7 +101,8 @@ def _validate_metadata(meta_mod, tool_dir):
         "url": url,
         "group": group,
         "parent": parent,
-        "icon": icon or "•",
+        "icon": icon,
+        "icon_svg": sidebar_icon_svg(icon),
         "order": order,
         "folder": str(tool_dir.relative_to(PROJECT_ROOT)),
         "file": tool_dir.name + ".html",
@@ -174,6 +183,15 @@ def scan_tools():
     return sidebar, routers
 
 
+def base_context():
+    """Context bersama semua halaman yang memakai templates/base.html."""
+    return {
+        "style_css_version": style_css_version(),
+        "home_icon_svg": sidebar_icon_svg("home"),
+        "brand_icon_svg": sidebar_icon_svg("globe"),
+    }
+
+
 def get_sidebar():
     sidebar, _ = scan_tools()
     return sidebar
@@ -185,7 +203,7 @@ def render(request, templates, nama_file, context=None):
     sidebar = get_sidebar()
     context["request"] = request
     context["sidebar"] = sidebar
-    context["style_css_version"] = style_css_version()
+    context.update(base_context())
     breadcrumb = "Tool"
     path_saat_ini = request.url.path
     found = None

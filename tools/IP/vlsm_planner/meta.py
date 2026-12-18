@@ -10,5 +10,5 @@ NAMA = "VLSM / Subnet Planner"
 URL = "/ip/vlsm-planner"
 GROUP = "Tool"
 PARENT = "IP"
-ICON = "•"
+ICON = "layout-grid"
 ORDER = 6

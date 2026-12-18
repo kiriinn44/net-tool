@@ -1,23 +1,26 @@
-"""Keseimbangan form OpenClash + bullet sidebar seragam + cache CSS.
+"""Keseimbangan form OpenClash + ikon outline sidebar + cache CSS.
 
 Regresi yang dijaga: CSS lama nyangkut di cache browser membuat kotak
 Mode domain tampil native kecil dan timpang dari Nama grup, serta ikon
-sidebar campuran emoji yang ukurannya beda-beda.
+sidebar campuran emoji/bullet yang ukurannya beda-beda.
 """
 
 import hashlib
 import re
 from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
 
 from fastapi.testclient import TestClient
 
-from config import scan_tools, style_css_version
+from config import _validate_metadata, scan_tools, style_css_version
+from icons import SIDEBAR_ICON_NAMES
 from main import app
 
 
 client = TestClient(app)
 CSS = Path("static/style.css").read_text(encoding="utf-8")
-BULLET = '<span class="sidebar-icon" aria-hidden="true">•</span>'
 
 
 def _rule(selector):
@@ -36,36 +39,91 @@ def test_css_cache_busting_hash_isi_di_semua_halaman_base():
         assert 'href="/static/style.css"' not in halaman.text, path
 
 
-def test_bullet_sidebar_seragam_semua_tool_dan_kategori():
+def test_ikon_outline_sidebar_semua_tool_dikenal_dan_seragam():
     sidebar, _ = scan_tools()
-    icons = [item["icon"] for group in sidebar for item in group["menus"]]
-    assert len(icons) == 15
-    assert set(icons) == {"•"}
+    items = [item for group in sidebar for item in group["menus"]]
+    assert len(items) == 15
+    assert {item["icon"] for item in items} <= SIDEBAR_ICON_NAMES
+    assert len({item["icon"] for item in items}) == 15
+    assert {
+        item["url"]: item["icon"] for item in items
+    } == {
+        "/subnet": "calculator",
+        "/ip/cidr-range": "list-range",
+        "/konverter-ip": "arrow-left-right",
+        "/ip/cek-ip": "scan-search",
+        "/ip/whois": "file-search",
+        "/ip/my-ip": "globe",
+        "/ip/vlsm-planner": "layout-grid",
+        "/ip/cek-cidr": "layers",
+        "/dns/dns-lookup": "search",
+        "/dns/dns-propagation": "network",
+        "/dns/reverse-dns": "rotate-ccw",
+        "/dns/dns-leak": "shield",
+        "/dns/subdomain-finder": "git-branch",
+        "/proxy/proxy-checker": "server",
+        "/proxy/openclash-rule": "settings",
+    }
+    for item in items:
+        assert str(item["icon_svg"]).startswith(
+            '<svg class="sidebar-icon-svg" viewBox="0 0 24 24" '
+            'aria-hidden="true" focusable="false">'
+        )
 
     halaman = client.get("/proxy/openclash-rule")
     assert halaman.status_code == 200
-    # 15 tool + grup Tool + parent IP/DNS/Proxy memakai bullet yang sama.
-    assert halaman.text.count(BULLET) == 19
-    for ikon_lama in ("📦", "🛡", "↩", "⌕", "⚙"):
-        assert ikon_lama not in halaman.text
-    # Home tetap dikenali, di slot ikon yang sama.
-    assert '<span class="sidebar-icon" aria-hidden="true">🏠</span>' in halaman.text
+    sidebar_html = halaman.text.split('<aside class="sidebar"', 1)[1].split(
+        "</aside>", 1
+    )[0]
+    # Brand globe + Home + 15 tool; kategori tidak memakai ikon/bullet.
+    assert sidebar_html.count('class="sidebar-icon-svg"') == 17
+    assert sidebar_html.count('class="sidebar-icon"') == 16
+    for ikon_lama in ("•", "📦", "🛡", "↩", "⌕", "⚙", "🏠", "🌐"):
+        assert ikon_lama not in sidebar_html
+    assert 'class="menu-home"' in sidebar_html
+    assert 'aria-label="OpenClash Rule Generator"' in sidebar_html
 
     slot = _rule(".sidebar-icon")
     assert "flex: 0 0 22px" in slot
     assert "width: 22px" in slot
     assert "height: 22px" in slot
+    assert "color: #94a3b8" in slot
+
+    svg = _rule(".sidebar-icon-svg")
+    assert "width: 18px" in svg
+    assert "height: 18px" in svg
+    assert "fill: none" in svg
+    assert "stroke: currentColor" in svg
+    assert "stroke-width: 1.8" in svg
+    assert "stroke-linecap: round" in svg
+    assert "stroke-linejoin: round" in svg
+
+
+def test_nama_ikon_tidak_dikenal_gagal_jelas():
+    meta = SimpleNamespace(
+        NAMA="Tool Uji",
+        URL="/ip/cek-ip",
+        GROUP="Tool",
+        PARENT="IP",
+        ICON="<script>alert(1)</script>",
+        ORDER=1,
+    )
+    with pytest.raises(ValueError, match="tidak dikenal"):
+        _validate_metadata(meta, Path("tools/IP/cek_ip"))
 
 
 def test_chevron_dan_indentasi_kategori_sejajar_tool():
     summary = _rule(".sidebar details summary")
     assert "display: flex" in summary
     assert "gap: 8px" in summary
-    assert "padding: 12px" in summary
+    # Label kategori sejajar label tool tanpa bullet/ikon kiri.
+    assert "padding: 12px 12px 12px 42px" in summary
+    assert "font-size: 12px" in summary
+    assert "text-transform: uppercase" in summary
 
     group_btn = _rule(".sidebar-group-btn")
     assert "gap: 8px" in group_btn
-    assert "padding: 10px 12px" in group_btn
+    assert "padding: 10px 12px 10px 42px" in group_btn
 
     tool = _rule(".sidebar details a")
     assert "gap: 8px" in tool
