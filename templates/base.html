@@ -6,7 +6,7 @@
 <!-- Kalau error: Semua halaman ikut error, karena semua minjem kerangka dari sini -->
 <!-- Kapan edit: Mau ganti yang muncul di semua halaman, edit sini. Mau ganti Home doang, edit index.html. Mau nambah tool, jangan edit sini -->
 <!DOCTYPE html>
-<html><head><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/static/style.css"><title>NET-TOOL</title></head>
+<html><head><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/static/style.css?v={{ style_css_version }}"><title>NET-TOOL</title></head>
 <!-- head: Panggil CSS di static/style.css + judul tab browser NET-TOOL -->
 <body>
 <div class="layout">
@@ -26,15 +26,15 @@
       {% for g in sidebar %}
         <details open>
           <!-- details open: Grup yang bisa dibuka tutup, open = default terbuka. summary = judul grup, misal Tool -->
-          <summary title="{{ g.grup }}" aria-label="{{ g.grup }}"><span class="sidebar-label">{{ g.grup }}</span></summary>
+          <summary title="{{ g.grup }}" aria-label="{{ g.grup }}"><span class="sidebar-icon" aria-hidden="true">•</span><span class="sidebar-label">{{ g.grup }}</span></summary>
           {% if g.parents %}
             {% set group_index = loop.index %}
             {% for p in g.parents %}
               {% if p.parent %}
               {% set submenu_id = "sidebar-submenu-" ~ group_index ~ "-" ~ loop.index %}
               <button type="button" class="sidebar-group-btn" data-group="{{ g.grup }}:{{ p.parent }}" title="{{ p.parent }}" aria-label="{{ p.parent }}" aria-expanded="false" aria-controls="{{ submenu_id }}">
-                <span class="sidebar-label">{{ p.parent }}</span>
-                <span class="sidebar-arrow" aria-hidden="true">&gt;</span>
+                <span class="sidebar-icon" aria-hidden="true">•</span><span class="sidebar-label">{{ p.parent }}</span>
+                <span class="sidebar-arrow" aria-hidden="true">›</span>
               </button>
               <div class="sidebar-submenu" id="{{ submenu_id }}">
                 {% for item in p.menus %}

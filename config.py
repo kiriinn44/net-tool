@@ -5,6 +5,7 @@
 # Breadcrumb: Tulisan di atas kotak, misal Tool > IP > Konverter IP. Diambil dari meta.py tool yang lagi dibuka.
 # Kalau error: Startup gagal dengan pesan jelas; tool rusak tidak lagi hilang diam-diam.
 from pathlib import Path
+import hashlib
 import importlib
 from functools import lru_cache
 
@@ -16,6 +17,27 @@ PROJECT_ROOT = Path(__file__).resolve().parent
 TOOLS_DIR = PROJECT_ROOT / "tools"
 TEMPLATES_DIR = PROJECT_ROOT / "templates"
 STATIC_DIR = PROJECT_ROOT / "static"
+STYLE_CSS = STATIC_DIR / "style.css"
+
+_style_css_version_cache = {}
+
+
+def style_css_version():
+    """Versi cache-busting CSS dari hash isi file.
+
+    URL /static/style.css?v=<hash> berubah hanya bila isi CSS berubah,
+    jadi browser tidak lagi memakai CSS lama setelah update lokal.
+    Hash di-cache per (mtime, ukuran) agar render tidak membaca file
+    berulang-ulang, tetapi tetap segar bila file diganti saat jalan.
+    """
+    stat = STYLE_CSS.stat()
+    key = (stat.st_mtime_ns, stat.st_size)
+    version = _style_css_version_cache.get(key)
+    if version is None:
+        version = hashlib.sha256(STYLE_CSS.read_bytes()).hexdigest()[:12]
+        _style_css_version_cache.clear()
+        _style_css_version_cache[key] = version
+    return version
 
 
 def tool_templates(router_file):
@@ -71,7 +93,7 @@ def _validate_metadata(meta_mod, tool_dir):
         "url": url,
         "group": group,
         "parent": parent,
-        "icon": icon or "📦",
+        "icon": icon or "•",
         "order": order,
         "folder": str(tool_dir.relative_to(PROJECT_ROOT)),
         "file": tool_dir.name + ".html",
@@ -163,6 +185,7 @@ def render(request, templates, nama_file, context=None):
     sidebar = get_sidebar()
     context["request"] = request
     context["sidebar"] = sidebar
+    context["style_css_version"] = style_css_version()
     breadcrumb = "Tool"
     path_saat_ini = request.url.path
     found = None

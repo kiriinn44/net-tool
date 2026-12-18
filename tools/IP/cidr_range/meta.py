@@ -3,6 +3,6 @@ NAMA = "CIDR Range Calculator"
 URL = "/ip/cidr-range"
 GROUP = "Tool"
 PARENT = "IP"
-ICON = ""
+ICON = "•"
 ORDER = 2
 

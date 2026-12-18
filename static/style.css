@@ -28,17 +28,19 @@ h1 { margin-top: 0; font-size: clamp(1.4rem, 1.1rem + 1.1vw, 1.85rem); }
 .sidebar-sub { color: #94a3b8; font-size: 12px; margin: 6px 0 24px 0; }
 .sidebar-label { display: block; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .sidebar-header h2 .sidebar-label { flex: 1; }
-.menu-home { display: flex; align-items: center; gap: 10px; min-width: 0; overflow: hidden; color: white; text-decoration: none; padding: 12px 16px; border-radius: 12px; background: #0b1220; margin-bottom: 12px; white-space: nowrap; text-overflow: ellipsis; }
-.sidebar-icon { display: inline-flex; flex: 0 0 22px; align-items: center; justify-content: center; }
+.menu-home { display: flex; align-items: center; gap: 8px; min-width: 0; overflow: hidden; color: white; text-decoration: none; padding: 12px; border-left: 1px solid transparent; border-radius: 12px; background: #0b1220; margin-bottom: 12px; white-space: nowrap; text-overflow: ellipsis; }
+.sidebar-icon { display: inline-flex; flex: 0 0 22px; width: 22px; height: 22px; align-items: center; justify-content: center; color: #64748b; font-size: 14px; line-height: 1; }
 .sidebar details { display: block; width: 100%; min-width: 0; position: relative; overflow: hidden; border-left: 1px solid #334155; }
-.sidebar details summary { display: block; width: 100%; min-width: 0; overflow: hidden; cursor: pointer; padding: 12px 32px 12px 12px; border-radius: 12px; font-weight: bold; list-style: none; position: relative; white-space: nowrap; text-overflow: ellipsis; }
-.sidebar details summary::after { content: "›"; position: absolute; right: 16px; top: 50%; transform: translateY(-50%) rotate(90deg); font-size: 20px; color: #94a3b8; transition: transform 0.2s; font-weight: bold; }
-.sidebar details[open] summary::after { transform: translateY(-50%) rotate(0deg); color: #38bdf8; }
+.sidebar details summary { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; overflow: hidden; cursor: pointer; padding: 12px; border-radius: 12px; font-weight: bold; list-style: none; position: relative; white-space: nowrap; text-overflow: ellipsis; }
+.sidebar details summary .sidebar-label { flex: 1; }
+.sidebar details summary::after { content: "›"; flex: 0 0 22px; width: 22px; text-align: center; transform: rotate(0deg); font-size: 18px; line-height: 1; color: #94a3b8; transition: transform 0.2s ease; font-weight: bold; }
+.sidebar details[open] summary::after { transform: rotate(90deg); color: #38bdf8; }
 .sidebar details summary:hover { background: #0b1220; color: #38bdf8; }
-.sidebar-group-btn { display: flex; align-items: center; justify-content: space-between; width: 100%; min-width: 0; margin: 4px 0; padding: 10px 12px; overflow: hidden; border: 0; border-radius: 10px; background: transparent; color: #e2e8f0; font: inherit; font-size: 12px; font-weight: 700; letter-spacing: 1px; text-align: left; text-transform: uppercase; cursor: pointer; white-space: nowrap; text-overflow: ellipsis; }
+.sidebar-group-btn { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; margin: 4px 0; padding: 10px 12px; overflow: hidden; border: 0; border-radius: 10px; background: transparent; color: #e2e8f0; font: inherit; font-size: 12px; font-weight: 700; letter-spacing: 1px; text-align: left; text-transform: uppercase; cursor: pointer; white-space: nowrap; text-overflow: ellipsis; }
+.sidebar-group-btn .sidebar-label { flex: 1; }
 .sidebar-group-btn:hover, .sidebar-group-btn.active { background: #0b1220; color: #38bdf8; }
-.sidebar-arrow { display: inline-block; font-size: 18px; line-height: 1; transition: transform 0.2s ease; }
-.sidebar-arrow.rotate { transform: rotate(90deg); }
+.sidebar-arrow { display: inline-block; flex: 0 0 22px; width: 22px; text-align: center; font-size: 18px; line-height: 1; color: #94a3b8; transition: transform 0.2s ease; }
+.sidebar-arrow.rotate { transform: rotate(90deg); color: #38bdf8; }
 .sidebar-submenu { display: none; }
 .sidebar-submenu.open { display: block; animation: sidebar-submenu-in 0.18s ease-out; }
 @keyframes sidebar-submenu-in {
@@ -47,9 +49,10 @@ h1 { margin-top: 0; font-size: clamp(1.4rem, 1.1rem + 1.1vw, 1.85rem); }
 }
 /* parent-title: Judul induk di sidebar, misal IP. Ini class, stikernya parent-title. Bold biar keliatan sebagai judul, bukan teks biasa */
 .parent-title { margin: 16px 0 6px 12px; padding: 0; color: #e2e8f0; font-size: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
-.sidebar details a { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; overflow: hidden; color: white; text-decoration: none; padding: 10px 12px; border-radius: 10px; font-size: 14px; margin-bottom: 4px; margin-left: 0; border-left: none; white-space: nowrap; text-overflow: ellipsis; }
+.sidebar details a { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; overflow: hidden; color: white; text-decoration: none; padding: 10px 12px; border-radius: 10px; font-size: 14px; margin-bottom: 4px; margin-left: 0; border-left: 2px solid transparent; white-space: nowrap; text-overflow: ellipsis; }
 .sidebar details a .sidebar-label { min-width: 0; }
 .sidebar details a:hover { background: #0b1220; color: #38bdf8; }
+.sidebar details a:hover .sidebar-icon, .sidebar details a.active .sidebar-icon { color: #38bdf8; }
 .sidebar details a.active { background: #1e293b; color: #38bdf8; font-weight: bold; border-left: 2px solid #38bdf8; }
 .sidebar-resize-handle { position: absolute; z-index: 3; top: 0; right: 0; width: 8px; height: 100%; background: transparent; opacity: 0; cursor: ew-resize; touch-action: none; user-select: none; }
 .sidebar-resize-handle::after { position: absolute; top: 0; bottom: 0; left: 3px; width: 2px; background: #38bdf8; content: ""; }
@@ -65,8 +68,9 @@ h1 { margin-top: 0; font-size: clamp(1.4rem, 1.1rem + 1.1vw, 1.85rem); }
 .layout.is-collapsed .sidebar-toggle { position: static; width: 40px; height: 36px; }
 .layout.is-collapsed .menu-home, .layout.is-collapsed .sidebar details a { justify-content: center; padding-right: 8px; padding-left: 8px; }
 .layout.is-collapsed .sidebar details { margin-left: 0; padding-left: 0; border-left: 0; }
-.layout.is-collapsed .sidebar details summary { margin: 0; padding: 10px 0; text-align: center; font-size: 0; }
+.layout.is-collapsed .sidebar details summary { justify-content: center; margin: 0; padding: 10px 0; text-align: center; font-size: 0; }
 .layout.is-collapsed .sidebar details summary::before, .layout.is-collapsed .sidebar-group-btn::before { content: "☷"; font-size: 18px; }
+.layout.is-collapsed .sidebar details summary .sidebar-icon, .layout.is-collapsed .sidebar-group-btn .sidebar-icon { display: none; }
 .layout.is-collapsed .sidebar details summary::after { display: none; }
 .layout.is-collapsed .sidebar-group-btn { justify-content: center; padding-right: 0; padding-left: 0; font-size: 0; }
 .layout.is-collapsed .sidebar-arrow { display: none; }
@@ -91,7 +95,8 @@ h1 { margin-top: 0; font-size: clamp(1.4rem, 1.1rem + 1.1vw, 1.85rem); }
 .card input:focus { border-color: #38bdf8; }
 .card textarea { display: block; width: 100%; min-width: 0; box-sizing: border-box; padding: clamp(10px, 1vw, 12px) clamp(12px, 1.2vw, 14px); border-radius: 12px; border: 1px solid #334155; background: var(--input-bg); color: white; outline: none; font-size: clamp(0.9rem, 0.85rem + 0.2vw, 1rem); font-family: inherit; resize: vertical; }
 .card textarea:focus { border-color: #38bdf8; }
-.card select { background: var(--input-bg); color: white; }
+.card select { display: block; width: 100%; height: 46px; min-width: 0; box-sizing: border-box; padding: 10px 36px 10px 14px; border: 1px solid #334155; border-radius: 12px; background-color: var(--input-bg); background-image: linear-gradient(45deg, transparent 50%, #cbd5e1 50%), linear-gradient(135deg, #cbd5e1 50%, transparent 50%); background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50%; background-repeat: no-repeat; background-size: 5px 5px; color: white; outline: none; font: inherit; font-size: clamp(0.9rem, 0.85rem + 0.2vw, 1rem); line-height: 1.2; appearance: none; -webkit-appearance: none; }
+.card select:focus { border-color: #38bdf8; }
 .card input, .card textarea, .card select, .card button { width: 100%; box-sizing: border-box; }
 .card button { display: block; width: 100%; padding: clamp(10px, 1vw, 12px) clamp(16px, 1.8vw, 22px); background: #22c55e; border: none; border-radius: 12px; cursor: pointer; font-weight: bold; color: #0b1220; font-size: clamp(0.9rem, 0.85rem + 0.2vw, 1rem); }
 .card button:hover { background: #16a34a; }
@@ -125,7 +130,8 @@ td:first-child { color: #cbd5e1; width: 35%; }
 .card form.openclash-rule-form .openclash-rule-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(10px, 1.5vw, 18px); align-items: start; width: 100%; margin: 0 0 14px; }
 .card form.openclash-rule-form .openclash-rule-options .openclash-rule-field { margin: 0; }
 .card form.openclash-rule-form .openclash-rule-options input,
-.card form.openclash-rule-form .openclash-rule-options select { display: block; width: 100%; height: 46px; min-width: 0; box-sizing: border-box; padding: 10px 14px; border: 1px solid #334155; border-radius: 12px; background: var(--input-bg); color: white; font: inherit; line-height: 1.2; }
+.card form.openclash-rule-form .openclash-rule-options select { display: block; width: 100%; height: 46px; min-width: 0; box-sizing: border-box; padding: 10px 14px; border: 1px solid #334155; border-radius: 12px; background-color: var(--input-bg); color: white; font: inherit; line-height: 1.2; }
+.card form.openclash-rule-form .openclash-rule-options select { padding-right: 36px; }
 .card form.openclash-rule-form .openclash-rule-options select:focus { border-color: #38bdf8; outline: none; }
 .vlsm-results table { min-width: 820px; table-layout: auto; }
 .vlsm-results th, .vlsm-results td { padding: clamp(10px, 1vw, 12px) clamp(12px, 1.3vw, 16px); text-align: left; }

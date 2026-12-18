@@ -2,5 +2,5 @@ NAMA = "WHOIS Lookup"
 URL = "/ip/whois"
 GROUP = "Tool"
 PARENT = "IP"
-ICON = ""
+ICON = "•"
 ORDER = 4
