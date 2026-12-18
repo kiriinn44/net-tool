@@ -50,8 +50,8 @@ h1 { margin-top: 0; font-size: clamp(1.4rem, 1.1rem + 1.1vw, 1.85rem); }
 }
 /* parent-title: Judul induk di sidebar, misal IP. Ini class, stikernya parent-title. Bold biar keliatan sebagai judul, bukan teks biasa */
 .parent-title { margin: 16px 0 6px 12px; padding: 0; color: #e2e8f0; font-size: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
-.sidebar details a { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; overflow: hidden; color: white; text-decoration: none; padding: 10px 12px; border-radius: 10px; font-size: 14px; margin-bottom: 4px; margin-left: 0; border-left: 2px solid transparent; white-space: nowrap; text-overflow: ellipsis; }
-.sidebar details a .sidebar-label { min-width: 0; }
+.sidebar details a { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; overflow: hidden; color: white; text-decoration: none; padding: 10px 12px; border-radius: 10px; font-size: 14px; margin-bottom: 4px; margin-left: 0; border-left: 2px solid transparent; white-space: normal; }
+.sidebar details a .sidebar-label { flex: 1; min-width: 0; overflow: visible; white-space: normal; text-overflow: clip; line-height: 1.25; overflow-wrap: break-word; }
 .sidebar details a:hover { background: #0b1220; color: #38bdf8; }
 .menu-home:hover .sidebar-icon, .sidebar details a:hover .sidebar-icon, .sidebar details a.active .sidebar-icon { color: #38bdf8; }
 .sidebar details a.active { background: #1e293b; color: #38bdf8; font-weight: bold; border-left: 2px solid #38bdf8; }
@@ -155,6 +155,20 @@ td:first-child { color: #cbd5e1; width: 35%; }
 .dns-tool-status.safe { background: #14532d; color: #dcfce7; }
 .dns-tool-status.warning { background: #7f1d1d; color: #fee2e2; }
 .dns-tool-status.neutral { background: #334155; color: #e2e8f0; }
+.card form.port-checker-form .port-presets { margin: 0 0 14px; padding: 14px; border: 1px solid #334155; border-radius: 12px; }
+.card form.port-checker-form .port-presets legend { padding: 0 6px; color: #cbd5e1; font-size: 0.9rem; }
+.card form.port-checker-form .port-preset-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: 0; }
+.card form.port-checker-form .port-preset { display: flex; align-items: center; gap: 8px; margin: 0; padding: 9px 10px; border: 1px solid #334155; border-radius: 10px; background: var(--input-bg); cursor: pointer; }
+.card form.port-checker-form .port-preset input { flex: 0 0 auto; width: auto; margin: 0; accent-color: #38bdf8; }
+.port-results { width: 100%; min-width: 0; overflow-x: auto; }
+.port-results table { width: 100%; min-width: 680px; table-layout: fixed; }
+.port-results th, .port-results td { padding: 10px 12px; text-align: left; overflow-wrap: anywhere; }
+.port-results td:first-child { width: 30%; font-family: Consolas, 'Courier New', monospace; }
+.port-status { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 0.85rem; font-weight: 700; white-space: nowrap; }
+.port-status-open { background: #14532d; color: #dcfce7; }
+.port-status-closed { background: #7f1d1d; color: #fee2e2; }
+.port-status-timeout { background: #713f12; color: #fef3c7; }
+.port-status-error { background: #334155; color: #e2e8f0; }
 
 /* KARTU HOME */
 .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 24px; }

@@ -181,6 +181,31 @@ def parse_ssl_target(raw):
     return {"host": host, "host_display": host_display(host), "port": 443}
 
 
+def parse_host_target(raw):
+    """Parse hostname/IP/URL menjadi host dan port eksplisit bila ada.
+
+    Path/query/fragment URL dibuang. Port pada URL atau bentuk host:port
+    dikembalikan agar pemanggil dapat memasukkannya ke daftar port yang
+    diperiksa; fungsi ini tidak membatasi port ke standar HTTP/HTTPS.
+    """
+    value = _clean_input(raw, "hostname, IP publik, atau URL")
+    parsed = _parse_url_parts(value)
+    if parsed is not None:
+        _scheme, parts, port = parsed
+        host = normalize_host(parts.hostname)
+    else:
+        authority = value.split("/", 1)[0].split("?", 1)[0].split("#", 1)[0]
+        raw_host, port = _split_host_port(authority)
+        host = normalize_host(raw_host)
+    if port is not None and not 1 <= port <= 65535:
+        raise WebTargetError("Port target harus antara 1 dan 65535.")
+    return {
+        "host": host,
+        "host_display": host_display(host),
+        "explicit_port": port,
+    }
+
+
 def _validate_percent_encoding(value, label):
     if _PERCENT_RE.search(value):
         raise WebTargetError(f"Percent-encoding pada {label} URL tidak valid.")
@@ -345,18 +370,25 @@ def resolve_public_ips(host, deadline, *, lookup=lookup_via_direct_doh):
     return tuple(str(address) for address in ordered)
 
 
-def connect_pinned_ip(ip, port, deadline, *, socket_factory=socket.socket):
+def connect_pinned_ip(
+    ip,
+    port,
+    deadline,
+    *,
+    socket_factory=socket.socket,
+    timeout_seconds=CONNECT_TIMEOUT_SECONDS,
+):
     """Buka TCP hanya ke IP tervalidasi, tanpa DNS/proxy sistem."""
     address = ipaddress.ip_address(ip)
     family = socket.AF_INET6 if address.version == 6 else socket.AF_INET
     sock = socket_factory(family, socket.SOCK_STREAM)
     try:
-        sock.settimeout(deadline.timeout(CONNECT_TIMEOUT_SECONDS))
+        sock.settimeout(deadline.timeout(timeout_seconds))
         destination = (
             (ip, port, 0, 0) if address.version == 6 else (ip, port)
         )
         sock.connect(destination)
-        sock.settimeout(deadline.timeout(CONNECT_TIMEOUT_SECONDS))
+        sock.settimeout(deadline.timeout(timeout_seconds))
         return sock
     except Exception:
         try:

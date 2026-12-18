@@ -45,11 +45,12 @@ EXTERNAL_PATHS = {
     "/web/http-header-checker",
 }
 
-# Tool berat: membuka koneksi lewat proxy pilihan user atau memeriksa
-# banyak subdomain sekaligus.
+# Tool berat: membuka koneksi lewat proxy pilihan user, memeriksa
+# banyak subdomain sekaligus, atau membuka banyak koneksi TCP port.
 HEAVY_PATHS = {
     "/proxy/proxy-checker",
     "/dns/subdomain-finder",
+    "/ip/port-checker",
 }
 
 
