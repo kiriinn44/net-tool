@@ -41,6 +41,8 @@ EXTERNAL_PATHS = {
     "/ip/cek-ip",
     "/ip/my-ip",
     "/ip/whois",
+    "/web/ssl-certificate-checker",
+    "/web/http-header-checker",
 }
 
 # Tool berat: membuka koneksi lewat proxy pilihan user atau memeriksa

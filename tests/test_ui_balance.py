@@ -42,9 +42,9 @@ def test_css_cache_busting_hash_isi_di_semua_halaman_base():
 def test_ikon_outline_sidebar_semua_tool_dikenal_dan_seragam():
     sidebar, _ = scan_tools()
     items = [item for group in sidebar for item in group["menus"]]
-    assert len(items) == 15
+    assert len(items) == 17
     assert {item["icon"] for item in items} <= SIDEBAR_ICON_NAMES
-    assert len({item["icon"] for item in items}) == 15
+    assert len({item["icon"] for item in items}) == 17
     assert {
         item["url"]: item["icon"] for item in items
     } == {
@@ -63,6 +63,8 @@ def test_ikon_outline_sidebar_semua_tool_dikenal_dan_seragam():
         "/dns/subdomain-finder": "git-branch",
         "/proxy/proxy-checker": "server",
         "/proxy/openclash-rule": "settings",
+        "/web/ssl-certificate-checker": "lock",
+        "/web/http-header-checker": "list",
     }
     for item in items:
         assert str(item["icon_svg"]).startswith(
@@ -75,9 +77,9 @@ def test_ikon_outline_sidebar_semua_tool_dikenal_dan_seragam():
     sidebar_html = halaman.text.split('<aside class="sidebar"', 1)[1].split(
         "</aside>", 1
     )[0]
-    # Brand globe + Home + 15 tool; kategori tidak memakai ikon/bullet.
-    assert sidebar_html.count('class="sidebar-icon-svg"') == 17
-    assert sidebar_html.count('class="sidebar-icon"') == 16
+    # Brand globe + Home + 17 tool; kategori tidak memakai ikon/bullet.
+    assert sidebar_html.count('class="sidebar-icon-svg"') == 19
+    assert sidebar_html.count('class="sidebar-icon"') == 18
     for ikon_lama in ("•", "📦", "🛡", "↩", "⌕", "⚙", "🏠", "🌐"):
         assert ikon_lama not in sidebar_html
     assert 'class="menu-home"' in sidebar_html

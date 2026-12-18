@@ -7,6 +7,7 @@ uvicorn==0.56.0
 Jinja2==3.1.6
 python-multipart==0.0.34
 httpx[http2,socks]==0.29.0
+cryptography==51.0.1
 python-socks==3.2.2
 #
 # Dependensi transitif, ikut dipin agar install di Render/CI/lokal
@@ -14,6 +15,7 @@ python-socks==3.2.2
 annotated-doc==0.0.7
 annotated-types==0.8.0
 anyio==4.16.0
+cffi==2.1.1
 certifi==2026.11.20
 click==8.5.1
 h11==0.16.0
@@ -26,6 +28,7 @@ MarkupSafe==3.0.4
 opentelemetry-api==1.46.1
 pydantic==2.14.4
 pydantic_core==2.50.5
+pycparser==3.12
 socksio==1.0.0
 starlette==1.10.0
 typing_extensions==4.16.0
