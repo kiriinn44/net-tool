@@ -2,5 +2,5 @@ NAMA = "Konverter IP"
 URL = "/konverter-ip"
 GROUP = "Tool"
 PARENT = "IP"
-ICON = "•"
+ICON = "arrow-left-right"
 ORDER = 3

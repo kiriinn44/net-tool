@@ -2,5 +2,5 @@ NAMA = "Subnet Calculator"
 URL = "/subnet"
 GROUP = "Tool"
 PARENT = "IP"
-ICON = "•"
+ICON = "calculator"
 ORDER = 1

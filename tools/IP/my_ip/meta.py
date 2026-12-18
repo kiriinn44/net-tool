@@ -10,5 +10,5 @@ NAMA = "My Public IP"
 URL = "/ip/my-ip"
 GROUP = "Tool"
 PARENT = "IP"
-ICON = "•"
+ICON = "globe"
 ORDER = 5

@@ -10,5 +10,5 @@ NAMA = "Cek IP"
 URL = "/ip/cek-ip"
 GROUP = "Tool"
 PARENT = "IP"
-ICON = "•"
+ICON = "scan-search"
 ORDER = 4

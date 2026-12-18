@@ -88,6 +88,7 @@ venv\Scripts\python.exe -m pytest -q
 ```text
 main.py            Entry point: bikin app, pasang middleware, route / dan /health
 config.py          scan_tools(): auto-discovery tool + sidebar + breadcrumb
+icons.py           Registry SVG outline sidebar (nama ikon -> glyph inline)
 rate_limit.py      Rate limit + batas konkurensi tool eksternal
 security_headers.py Security header (CSP, nosniff, frame, HSTS kondisional)
 errors.py          Halaman/respons error 404/405/422/429/5xx (HTML/JSON)
@@ -121,9 +122,18 @@ startup gagal dengan pesan jelas, bukan hilang diam-diam dari sidebar.
    URL = "/ip/nama-tool"
    GROUP = "Tool"
    PARENT = "IP"      # induk di sidebar: IP, DNS, Proxy, ...
-   ICON = "•"       # bullet sidebar seragam untuk semua tool
+   ICON = "search"  # nama ikon outline dari registry icons.py
    ORDER = 8          # urutan tampil di sidebar
    ```
+
+   `ICON` adalah nama ikon outline di registry `icons.py`, bukan emoji
+   atau SVG mentah. Nama yang tersedia: `home`, `globe`, `calculator`,
+   `list-range`, `arrow-left-right`, `scan-search`, `file-search`,
+   `layout-grid`, `layers`, `search`, `network`, `rotate-ccw`, `shield`,
+   `git-branch`, `server`, dan `settings`. Nama tidak dikenal membuat
+   startup gagal dengan pesan jelas (fail-fast). Untuk ikon baru,
+   tambahkan glyph outline 24x24 ke registry yang sama agar ukuran dan
+   ketebalan stroke sidebar tetap seragam.
 
 3. Buat `router.py` dengan `router = APIRouter()` dan route GET di URL
    meta; POST form bila tool menerima input. Beri `max_length` pada
