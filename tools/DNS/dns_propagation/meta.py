@@ -2,5 +2,5 @@ NAMA = "Cek Propagasi DNS"
 URL = "/dns/dns-propagation"
 GROUP = "Tool"
 PARENT = "DNS"
-ICON = ""
+ICON = "•"
 ORDER = 2

@@ -136,7 +136,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
-from config import STATIC_DIR, TEMPLATES_DIR, scan_tools
+from config import STATIC_DIR, TEMPLATES_DIR, scan_tools, style_css_version
 from errors import register_error_handlers
 from rate_limit import ExternalToolRateLimitMiddleware
 from security_headers import SecurityHeadersMiddleware
@@ -219,7 +219,7 @@ for r in routers:
 @app.get("/")
 def index(request: Request):
     semua_tool = [item for g in sidebar for item in g["menus"]]
-    return templates.TemplateResponse(request, "index.html", {"request": request, "sidebar": sidebar, "tools": semua_tool})
+    return templates.TemplateResponse(request, "index.html", {"request": request, "sidebar": sidebar, "tools": semua_tool, "style_css_version": style_css_version()})
 
 
 # ============================================================================

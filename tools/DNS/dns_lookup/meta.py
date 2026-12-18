@@ -2,5 +2,5 @@ NAMA = "DNS Lookup"
 URL = "/dns/dns-lookup"
 GROUP = "Tool"
 PARENT = "DNS"
-ICON = ""
+ICON = "•"
 ORDER = 1

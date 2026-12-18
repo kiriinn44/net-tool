@@ -18,7 +18,7 @@ from fastapi.responses import JSONResponse, PlainTextResponse
 from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from config import TEMPLATES_DIR, get_sidebar
+from config import TEMPLATES_DIR, get_sidebar, style_css_version
 from security_headers import security_headers_for
 
 logger = logging.getLogger(__name__)
@@ -92,6 +92,7 @@ def error_response(request, status_code, headers=None, json_detail=None):
                 {
                     "request": request,
                     "sidebar": get_sidebar(),
+                    "style_css_version": style_css_version(),
                     "breadcrumb": "Tool > Error",
                     "status_code": status_code,
                     "title": title,

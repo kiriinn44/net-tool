@@ -10,5 +10,5 @@ NAMA = "Cek IP / CIDR Overlap"
 URL = "/ip/cek-cidr"
 GROUP = "Tool"
 PARENT = "IP"
-ICON = ""
+ICON = "•"
 ORDER = 7

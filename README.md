@@ -121,7 +121,7 @@ startup gagal dengan pesan jelas, bukan hilang diam-diam dari sidebar.
    URL = "/ip/nama-tool"
    GROUP = "Tool"
    PARENT = "IP"      # induk di sidebar: IP, DNS, Proxy, ...
-   ICON = "🧰"
+   ICON = "•"       # bullet sidebar seragam untuk semua tool
    ORDER = 8          # urutan tampil di sidebar
    ```
 
