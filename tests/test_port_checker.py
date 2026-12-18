@@ -153,13 +153,17 @@ def test_status_tcp_latensi_layanan_dan_socket_ditutup():
         if port == 22:
             raise TimeoutError("timeout")
         if port == 25:
-            raise OSError(errno.EHOSTUNREACH, "unreachable")
+            raise OSError(errno.EHOSTUNREACH, "host unreachable")
+        if port == 587:
+            raise OSError(errno.ENETUNREACH, "network unreachable")
+        if port == 465:
+            raise OSError(errno.ETIMEDOUT, "timed out")
         raise OSError(errno.EACCES, "denied")
 
     hasil = check_ports(
         "example.com",
         [],
-        "80,443,22,25,12345",
+        "80,443,22,25,587,465,12345",
         resolver=_resolver(["93.184.216.34"]),
         connect=connect,
     )
@@ -168,14 +172,43 @@ def test_status_tcp_latensi_layanan_dan_socket_ditutup():
     assert rows[80]["service"] == "HTTP"
     assert rows[443]["status_label"] == "Tertutup"
     assert rows[443]["service"] == "HTTPS"
+    assert rows[22]["status"] == "timeout"
     assert rows[22]["status_label"] == "Timeout / tidak merespons"
-    assert rows[25]["status"] == "timeout"
+    assert rows[465]["status"] == "timeout"
+    assert rows[465]["status_label"] == "Timeout / tidak merespons"
+    assert rows[25]["status"] == "unreachable"
+    assert rows[25]["status_label"] == "Tidak terjangkau"
+    assert rows[587]["status"] == "unreachable"
+    assert rows[587]["status_label"] == "Tidak terjangkau"
     assert rows[12345]["status_label"] == "Error"
     assert rows[12345]["service"] == "Tidak dikenal"
     assert all(isinstance(row["latency_ms"], int) for row in rows.values())
     assert hasil["open_count"] == 1
-    assert hasil["total_count"] == 5
+    assert hasil["total_count"] == 7
     assert sockets and sockets[0].closed is True
+
+
+def test_label_latensi_di_bawah_satu_ms_dan_normal():
+    now = [100.0]
+
+    def connect(ip, port, deadline, timeout_seconds):
+        now[0] += 0.0004 if port == 80 else 0.0124
+        return FakeSocket()
+
+    hasil = check_ports(
+        "example.com",
+        [80, 443],
+        "",
+        resolver=_resolver(["93.184.216.34"]),
+        connect=connect,
+        clock=lambda: now[0],
+        max_concurrency=1,
+    )
+    rows = {row["port"]: row for row in hasil["rows"]}
+    assert rows[80]["latency_ms"] == 0
+    assert rows[80]["latency_label"] == "<1 ms"
+    assert rows[443]["latency_ms"] == 12
+    assert rows[443]["latency_label"] == "12 ms"
 
 
 def test_banyak_ip_cap_percobaan_dan_transparansi():
@@ -314,7 +347,17 @@ def test_halaman_get_default_dan_post_render(monkeypatch):
                     "status": "open",
                     "status_label": "Terbuka",
                     "latency_ms": 3,
-                }
+                    "latency_label": "3 ms",
+                },
+                {
+                    "ip": "2606:2800:21f:cb07:6820:80da:af6b:8b2c",
+                    "port": 443,
+                    "service": "HTTPS",
+                    "status": "unreachable",
+                    "status_label": "Tidak terjangkau",
+                    "latency_ms": 0,
+                    "latency_label": "<1 ms",
+                },
             ],
         }
 
@@ -330,7 +373,14 @@ def test_halaman_get_default_dan_post_render(monkeypatch):
     assert hasil.status_code == 200
     assert "1 terbuka dari 3 percobaan" in hasil.text
     assert "80/tcp" in hasil.text
+    assert "port-status-unreachable" in hasil.text
+    assert "Tidak terjangkau" in hasil.text
+    assert "&lt;1 ms" in hasil.text
+    assert "0 ms" not in hasil.text
+    assert "routing/egress dari server NET-TOOL" in hasil.text
+    assert "bukan bukti port tertutup atau filtered" in hasil.text
     assert "bukan dari jaringan pengunjung" in hasil.text
+    assert ".port-status-unreachable" in CSS
 
 
 def test_label_sidebar_panjang_wrap_dan_default_lebar():

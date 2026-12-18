@@ -168,6 +168,7 @@ td:first-child { color: #cbd5e1; width: 35%; }
 .port-status-open { background: #14532d; color: #dcfce7; }
 .port-status-closed { background: #7f1d1d; color: #fee2e2; }
 .port-status-timeout { background: #713f12; color: #fef3c7; }
+.port-status-unreachable { background: #4c1d95; color: #ede9fe; }
 .port-status-error { background: #334155; color: #e2e8f0; }
 
 /* KARTU HOME */

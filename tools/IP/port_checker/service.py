@@ -153,13 +153,20 @@ def _status_for_error(error):
         return "closed", "Tertutup"
     if isinstance(error, (DeadlineExceeded, TimeoutError, socket.timeout)):
         return "timeout", "Timeout / tidak merespons"
-    if isinstance(error, OSError) and error.errno in {
-        errno.ETIMEDOUT,
-        errno.EHOSTUNREACH,
-        errno.ENETUNREACH,
-    }:
-        return "timeout", "Timeout / tidak merespons"
+    if isinstance(error, OSError):
+        if error.errno == errno.ETIMEDOUT:
+            return "timeout", "Timeout / tidak merespons"
+        if error.errno in {errno.EHOSTUNREACH, errno.ENETUNREACH}:
+            return "unreachable", "Tidak terjangkau"
     return "error", "Error"
+
+
+def _latency_label(elapsed_seconds):
+    """Label latensi yang tidak menampilkan kegagalan instan sebagai 0 ms."""
+    elapsed_ms = max(0.0, elapsed_seconds * 1000)
+    if elapsed_ms < 1:
+        return "<1 ms"
+    return f"{round(elapsed_ms)} ms"
 
 
 def _check_one(ip, port, deadline, *, connect, clock):
@@ -182,14 +189,15 @@ def _check_one(ip, port, deadline, *, connect, clock):
                 sock.close()
             except Exception:
                 pass
-    elapsed_ms = max(0, round((clock() - started) * 1000))
+    elapsed_seconds = max(0.0, clock() - started)
     return {
         "ip": ip,
         "port": port,
         "service": SERVICE_NAMES.get(port, "Tidak dikenal"),
         "status": status,
         "status_label": label,
-        "latency_ms": elapsed_ms,
+        "latency_ms": round(elapsed_seconds * 1000),
+        "latency_label": _latency_label(elapsed_seconds),
     }
 
 

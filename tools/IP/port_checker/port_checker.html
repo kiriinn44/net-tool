@@ -58,13 +58,13 @@
       <td>{{ row.port }}/tcp</td>
       <td>{{ row.service }}</td>
       <td><span class="port-status port-status-{{ row.status }}">{{ row.status_label }}</span></td>
-      <td>{{ row.latency_ms }} ms</td>
+      <td>{{ row.latency_label }}</td>
     </tr>
     {% endfor %}
   </tbody>
 </table>
 </div>
 
-<p><small>Hasil berasal dari lokasi server NET-TOOL, bukan dari jaringan pengunjung. Port terbuka hanya berarti target menerima koneksi TCP; itu tidak membuktikan layanan tertentu berjalan atau aman. Nama layanan berdasarkan nomor port umum, bukan identifikasi banner. Timeout/tidak merespons dapat disebabkan firewall, filtering, routing, atau target yang tidak menjawab, jadi tidak selalu berarti filtered secara pasti.</small></p>
+<p><small>Hasil berasal dari lokasi server NET-TOOL, bukan dari jaringan pengunjung. Port terbuka hanya berarti target menerima koneksi TCP; itu tidak membuktikan layanan tertentu berjalan atau aman. Nama layanan berdasarkan nomor port umum, bukan identifikasi banner. Timeout/tidak merespons dapat disebabkan firewall, filtering, atau target yang tidak menjawab, jadi tidak selalu berarti filtered secara pasti. Status tidak terjangkau berarti routing/egress dari server NET-TOOL ke IP tersebut tidak tersedia; itu bukan bukti port tertutup atau filtered.</small></p>
 {% endif %}
 {% endblock %}
