@@ -199,6 +199,7 @@ def base_context():
         "style_css_version": style_css_version(),
         "home_icon_svg": sidebar_icon_svg("home"),
         "brand_icon_svg": sidebar_icon_svg("globe"),
+        "sidebar_toggle_icon_svg": sidebar_icon_svg("panel-left"),
     }
 
 

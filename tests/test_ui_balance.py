@@ -78,8 +78,8 @@ def test_ikon_outline_sidebar_semua_tool_dikenal_dan_seragam():
     sidebar_html = halaman.text.split('<aside class="sidebar"', 1)[1].split(
         "</aside>", 1
     )[0]
-    # Brand globe + Home + 18 tool; kategori tidak memakai ikon/bullet.
-    assert sidebar_html.count('class="sidebar-icon-svg"') == 20
+    # Brand globe + toggle panel-left + Home + 18 tool; kategori tidak memakai ikon/bullet.
+    assert sidebar_html.count('class="sidebar-icon-svg"') == 21
     assert sidebar_html.count('class="sidebar-icon"') == 19
     for ikon_lama in ("•", "📦", "🛡", "↩", "⌕", "⚙", "🏠", "🌐"):
         assert ikon_lama not in sidebar_html
@@ -167,3 +167,38 @@ def test_select_setara_input_dan_form_openclash_dua_kolom_sama_lebar():
         ".card form.openclash-rule-form .openclash-rule-options "
         "{ grid-template-columns: minmax(0, 1fr); }"
     ) in CSS
+
+
+def test_sidebar_toggle_model_a_panel_left_di_header():
+    halaman = client.get("/")
+    sidebar_html = halaman.text.split('<aside class="sidebar"', 1)[1].split(
+        "</aside>", 1
+    )[0]
+    header = sidebar_html.split('<p class="sidebar-sub">', 1)[0]
+    assert 'class="sidebar-toggle"' in header
+    assert 'class="sidebar-toggle-icon"' in header
+    assert '<rect x="3" y="4" width="18" height="16" rx="3"/>' in header
+    assert '<path d="M9 4v16"/>' in header
+    assert "☰" not in header
+    assert "☷" not in CSS
+
+    header_rule = _rule(".sidebar-header")
+    assert "justify-content: flex-start" in header_rule
+    assert "padding-bottom" not in header_rule
+
+    toggle = _rule(".sidebar-toggle")
+    assert "position: absolute" not in toggle
+    assert "margin-left: auto" in toggle
+    assert "width: 34px" in toggle
+    assert "height: 34px" in toggle
+    assert "border: 1px solid #2b3b55" in toggle
+
+    assert "border-right: 1px solid #263449" in _rule(".sidebar")
+    assert "margin: 5px 0 24px 28px" in _rule(".sidebar-sub")
+    assert "display: none" in _rule(
+        ".layout.is-collapsed .sidebar details summary"
+    )
+    assert "display: none" in _rule(".layout.is-collapsed .sidebar-group-btn")
+    rail_group = _rule(".layout.is-collapsed .sidebar-submenu")
+    assert "display: block" in rail_group
+    assert "border-top: 1px solid #263449" in rail_group

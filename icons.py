@@ -102,6 +102,10 @@ _ICON_BODIES = {
         '<path d="M6 7h12v4a6 6 0 0 1-12 0z"/>'
         '<path d="M12 17v5"/>'
     ),
+    "panel-left": (
+        '<rect x="3" y="4" width="18" height="16" rx="3"/>'
+        '<path d="M9 4v16"/>'
+    ),
     "settings": (
         '<circle cx="12" cy="12" r="3"/>'
         '<path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3'
