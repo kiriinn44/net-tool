@@ -202,3 +202,22 @@ def test_sidebar_toggle_model_a_panel_left_di_header():
     rail_group = _rule(".layout.is-collapsed .sidebar-submenu")
     assert "display: block" in rail_group
     assert "border-top: 1px solid #263449" in rail_group
+
+
+def test_scrollbar_sidebar_tipis_gaya_dashboard():
+    sidebar = _rule(".sidebar")
+    assert "overflow-y: auto" in sidebar
+    # Firefox memakai properti standar; Chromium/WebKit memakai pseudo-element.
+    assert "scrollbar-width: thin" in _rule(".sidebar")
+    assert "scrollbar-color: #334155 transparent" in _rule(".sidebar")
+    assert "width: 6px" in _rule(".sidebar::-webkit-scrollbar")
+    assert "background: transparent" in _rule(
+        ".sidebar::-webkit-scrollbar-track"
+    )
+    thumb = _rule(".sidebar::-webkit-scrollbar-thumb")
+    assert "border: 1px solid #111c33" in thumb
+    assert "border-radius: 999px" in thumb
+    assert "background: #334155" in thumb
+    assert "background: #475569" in _rule(
+        ".sidebar::-webkit-scrollbar-thumb:hover"
+    )
